@@ -1,0 +1,430 @@
+import { useState, type ReactNode } from "react";
+import { errorMessage } from "../../lib/errorMessage";
+import { useT } from "../../hooks/useT";
+import { Select } from "../ui/Select";
+import { primaryButtonCls } from "../ui/formStyles";
+import { sendViaBrowserPrint, sendViaNetwork } from "../../lib/zebraPrint";
+import { printReach } from "../../lib/printReach";
+import { needsRawChannel, readsPrinter, resolveQueryTarget, type PrintTransport } from "../../lib/printTarget";
+import { failureText } from "../../lib/printerStatusText";
+import { queryButtonText, queryOffer } from "../../lib/printWayText";
+import { QueryHints } from "./QueryHints";
+import type { DocumentQueryFacts } from "../../lib/outputChoice";
+import { useLabelStore, selectEffectivePreviewProvider, selectPrinterReading } from "../../store/labelStore";
+import { printerKind, sendZplLocal } from "../../lib/localPrint";
+import { printerCommandSet } from "../../lib/tspl";
+import { sendZplServer } from "../../lib/serverPrint";
+import { sendZplUsb, setupUsbAccess } from "../../lib/usbPrint";
+import { pickerOptions } from "../../hooks/usePrintDevices";
+import type { PrintDeviceLists } from "../../hooks/usePrintWays";
+import { PrinterAddressFields } from "../PrinterSettings/PrinterAddressFields";
+import { DocumentQueryAction } from "./DocumentQueryAction";
+import { PrinterCheck } from "./PrinterCheck";
+import { PrintAuditDialog } from "./PrintAuditDialog";
+import type { PrinterQueryFailure } from "../../lib/printerQuery";
+
+interface Status { type: "idle" | "sending" | "success" | "error"; message?: string }
+
+function StatusMessage({ status }: { status: Status }) {
+  if (status.type === "idle" || status.type === "sending") return null;
+  const success = status.type === "success";
+  return (
+    <p role={success ? "status" : "alert"} className={`font-mono text-[10px] ${success ? "text-green-400" : "text-red-400"}`}>
+      {status.message}
+    </p>
+  );
+}
+
+// Browser print, the OS spooler, USB and the server share this body, because each picks from a device list.
+interface TransportView {
+  key: PrintTransport;
+  selected: string;
+  onSelect: (value: string) => void;
+  options: { value: string; label: string }[];
+  /** 分组展示（标签打印机 / 其它打印机），未给则单组。 */
+  groups?: { label: string; options: { value: string; label: string }[] }[];
+  selectDisabled: boolean;
+  onSend: () => void;
+  sendLabel: string;
+  sendDisabled: boolean;
+  status: Status;
+  extra?: ReactNode;
+}
+
+function TransportBody({ view, fieldLabel, hints, action, footer }: { view: TransportView; fieldLabel: string; hints: readonly string[]; action: ReactNode; footer?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-1">
+        <label className="font-mono text-[10px] text-muted uppercase tracking-widest">{fieldLabel}</label>
+        <Select<string>
+          value={view.selected}
+          onChange={view.onSelect}
+          disabled={view.selectDisabled}
+          groups={view.groups ?? [{ options: view.options }]}
+        />
+      </div>
+      <QueryHints hints={hints} />
+      <div className="flex items-start justify-between gap-2">
+        {view.extra ?? <span />}
+        {action}
+      </div>
+      <StatusMessage status={view.status} />
+      {footer}
+    </div>
+  );
+}
+
+export function ZebraWayPanel({ zpl, way, devices, query, onPrintImage, onPrintTspl }: { zpl: () => string; way: PrintTransport; devices: PrintDeviceLists; query: DocumentQueryFacts; /** 其它（非 ZPL）打印机走系统打印：渲染成图片后交给 Windows 打印对话框。 */ onPrintImage?: () => void | Promise<void>; /** TSPL 标签机（QR-588/TSC 等）走图像直发，不经过浏览器打印对话框。 */ onPrintTspl?: (printer: string) => Promise<void> }) {
+  const t = useT();
+  const printTarget = useLabelStore((s) => s.printTarget);
+  const host = printTarget.host;
+  const renderer = useLabelStore(selectEffectivePreviewProvider);
+  const checking = useLabelStore(selectPrinterReading);
+  const locked = checking && needsRawChannel(way, renderer);
+  const [netStatus, setNetStatus] = useState<Status>({ type: "idle" });
+  // 打印审计对话框（二次开发）：失败件留档后可原样重发。
+  const [auditOpen, setAuditOpen] = useState(false);
+
+  const { bp, local, usb, server } = devices;
+  const [bpStatus, setBpStatus] = useState<Status>({ type: "idle" });
+  const [localStatus, setLocalStatus] = useState<Status>({ type: "idle" });
+  const [usbStatus, setUsbStatus] = useState<Status>({ type: "idle" });
+  const [serverStatus, setServerStatus] = useState<Status>({ type: "idle" });
+  // Tracks the last USB send being permission-denied, so the setup affordance
+  // survives locale changes and a cancelled polkit prompt.
+  const [usbNeedsSetup, setUsbNeedsSetup] = useState(false);
+  // Enumeration failures surface in the way's status area, unless a send status is already showing.
+  const withListError = (status: Status, error: string | null): Status =>
+    error && status.type === "idle" ? { type: "error", message: error } : status;
+  const usbViewStatus = withListError(usbStatus, usb.error);
+  const localViewStatus = withListError(localStatus, local.error);
+  const bpViewStatus = withListError(bpStatus, bp.error && t.zebraPrint.agentNotFound);
+  const serverViewStatus = withListError(serverStatus, server.error && failureText(t.printerSettings.printerStatus, server.error));
+
+  async function handleNetworkSend() {
+    const target = useLabelStore.getState().printTarget;
+    setNetStatus({ type: "sending" });
+    const result = await sendViaNetwork(target.host, target.port, zpl());
+    switch (result.kind) {
+      case "sent":
+        setNetStatus({ type: "success", message: t.zebraPrint.success });
+        return;
+      case "responded":
+        // A print server or proxy answers with a status, and 4xx or 5xx must not read as success.
+        if (result.status >= 200 && result.status < 300) {
+          setNetStatus({ type: "success", message: t.zebraPrint.success });
+        } else {
+          setNetStatus({ type: "error", message: t.zebraPrint.errorGeneric });
+        }
+        return;
+      case "no_response":
+        // Web raw-socket printers never reply over HTTP, so a timeout is the
+        // typical success yet indistinguishable from an unreachable host.
+        setNetStatus({ type: "success", message: t.zebraPrint.sentNoResponse });
+        return;
+      case "unreachable":
+        setNetStatus({ type: "error", message: t.zebraPrint.errorNoResponse });
+        return;
+      case "refused":
+        setNetStatus({ type: "error", message: t.zebraPrint.errorRefused });
+        return;
+      case "error":
+        setNetStatus({ type: "error", message: t.zebraPrint.errorGeneric });
+        return;
+      default: {
+        const _exhaustive: never = result;
+        throw new Error(`unhandled print result: ${JSON.stringify(_exhaustive)}`);
+      }
+    }
+  }
+
+  async function handleBrowserPrintSend() {
+    const device = bp.devices.find((d) => d.uid === bp.selectedId);
+    if (!device) return;
+    setBpStatus({ type: "sending" });
+    try {
+      await sendViaBrowserPrint(device, zpl());
+      setBpStatus({ type: "success", message: t.zebraPrint.success });
+    } catch (e) {
+      setBpStatus({
+        type: "error",
+        message: e instanceof Error ? e.message : t.zebraPrint.errorGeneric,
+      });
+    }
+  }
+
+  async function handleLocalSend() {
+    if (!local.selectedId) return;
+    const device = local.devices.find((d) => d.system_name === local.selectedId);
+    // 非 ZPL 打印机（激光/喷墨/一体机）收不了原始指令流：渲染成图片后交给系统打印。
+    if (kindOf(local.selectedId) === "other" && onPrintImage) {
+      setLocalStatus({ type: "sending" });
+      try {
+        await onPrintImage();
+        setLocalStatus({ type: "success", message: "已交给系统打印，请在打印对话框中选择该打印机" });
+      } catch {
+        setLocalStatus({ type: "error", message: t.zebraPrint.errorGeneric });
+      }
+      return;
+    }
+    // TSPL 标签机（QR-588 / TSC / Xprinter…）不认 ZPL：改发 TSPL 位图直发。
+    if (device && printerCommandSet(device) === "tspl" && onPrintTspl) {
+      setLocalStatus({ type: "sending" });
+      try {
+        await onPrintTspl(local.selectedId);
+        setLocalStatus({ type: "success", message: "已用 TSPL 直发，无需打印对话框" });
+      } catch (e) {
+        setLocalStatus({ type: "error", message: e instanceof Error ? e.message : t.zebraPrint.errorGeneric });
+      }
+      return;
+    }
+    setLocalStatus({ type: "sending" });
+    const result = await sendZplLocal(local.selectedId, zpl());
+    if (result.kind === "sent") {
+      setLocalStatus({ type: "success", message: t.zebraPrint.success });
+    } else {
+      setLocalStatus({ type: "error", message: result.message || t.zebraPrint.errorGeneric });
+    }
+  }
+
+  async function handleUsbSend() {
+    if (!usb.selectedId) return;
+    setUsbStatus({ type: "sending" });
+    const result = await sendZplUsb(usb.selectedId, zpl());
+    switch (result.kind) {
+      case "sent":
+        setUsbNeedsSetup(false);
+        setUsbStatus({ type: "success", message: t.zebraPrint.success });
+        return;
+      case "permission_denied":
+        setUsbNeedsSetup(true);
+        setUsbStatus({ type: "error", message: t.zebraPrint.usbPermissionDenied });
+        return;
+      case "not_found":
+        setUsbNeedsSetup(false);
+        setUsbStatus({ type: "error", message: t.zebraPrint.usbNotFound });
+        return;
+      case "error":
+        setUsbNeedsSetup(false);
+        setUsbStatus({ type: "error", message: result.message || t.zebraPrint.errorGeneric });
+        return;
+      default: {
+        const _exhaustive: never = result;
+        throw new Error(`unhandled print result: ${JSON.stringify(_exhaustive)}`);
+      }
+    }
+  }
+
+  async function handleServerSend() {
+    if (!server.selectedId) return;
+    setServerStatus({ type: "sending" });
+    const result = await sendZplServer(server.selectedId, zpl());
+    setServerStatus(result.kind === "sent" ? { type: "success", message: t.zebraPrint.success } : { type: "error", message: failureText(t.printerSettings.printerStatus, result) });
+  }
+
+  async function handleUsbSetup() {
+    try {
+      await setupUsbAccess();
+      // Refresh after access is granted, because a printer plugged in meanwhile is not in the list.
+      await usb.refresh();
+      setUsbNeedsSetup(false);
+      setUsbStatus({ type: "idle" });
+    } catch (e) {
+      // Failed or cancelled: keep usbNeedsSetup so the button stays available.
+      setUsbStatus({ type: "error", message: e === "flatpak" ? t.zebraPrint.usbSetupFlatpak : errorMessage(e) });
+    }
+  }
+
+  const onReadFailure = (failure: PrinterQueryFailure) => {
+    if (failure.kind !== "permission_denied") return;
+    setUsbNeedsSetup(true);
+    setUsbStatus({ type: "error", message: t.zebraPrint.usbPermissionDenied });
+  };
+  const checkProps = (sending: boolean) => ({ transport: way, sendBusy: sending, onFailure: onReadFailure });
+
+  // In the desktop shell every way reaches the same device, so a way without a query falls back to the configured address.
+  const addressCheck = (sending: boolean) => {
+    if (!readsPrinter(printTarget, printReach, way)) return null;
+    const resolved = resolveQueryTarget(printTarget, way);
+    if ("failure" in resolved) return null;
+    return (
+      <div className="flex flex-col gap-1">
+        <PrinterCheck {...checkProps(sending)} />
+        {resolved.target.kind === "network" && way !== "network" && (
+          <p className="font-mono text-[10px] text-muted leading-snug">{t.zebraPrint.wayQueryAddress}</p>
+        )}
+      </div>
+    );
+  };
+
+  // 打印机分类：标签机走原始 ZPL，其它打印机渲染后送系统队列，列表里分组呈现。
+  const localOptions = pickerOptions(t, local);
+  const kindOf = (value: string) => {
+    const device = local.devices.find((d) => d.system_name === value);
+    return device ? printerKind(device) : "other";
+  };
+  const cmdSetOf = (value: string) => {
+    const device = local.devices.find((d) => d.system_name === value);
+    return device ? printerCommandSet(device) : "zpl";
+  };
+  const labelOnes = localOptions.filter((o) => kindOf(o.value) === "label");
+  const otherOnes = localOptions.filter((o) => kindOf(o.value) !== "label");
+  const localGroups = [
+    labelOnes.length > 0 ? { label: "标签打印机", options: labelOnes } : null,
+    otherOnes.length > 0 ? { label: "其它打印机（渲染成图片后打印）", options: otherOnes } : null,
+  ].filter((g): g is { label: string; options: typeof localOptions } => g !== null);
+
+  const views: TransportView[] = [
+    {
+      key: "browserprint",
+      selected: bp.selectedId,
+      onSelect: bp.select,
+      options: pickerOptions(t, bp),      selectDisabled: bp.options.length === 0,
+      onSend: handleBrowserPrintSend,
+      sendLabel: bpStatus.type === "sending" ? t.zebraPrint.sending : t.zebraPrint.send,
+      sendDisabled: !bp.selectedId || bp.options.length === 0 || bpStatus.type === "sending" || locked,
+      status: bpViewStatus,
+      extra: (
+        <div className="flex flex-col gap-2">
+          <button
+            onClick={() => {
+              setBpStatus({ type: "idle" });
+              void bp.refresh();
+            }}
+            disabled={bp.loading}
+            className="self-start px-3 py-1.5 text-xs font-mono rounded border border-border text-muted hover:text-text hover:bg-surface-2 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          >
+            {bp.loading ? t.zebraPrint.discovering : t.zebraPrint.discover}
+          </button>
+          {addressCheck(bpStatus.type === "sending")}
+        </div>
+      ),
+    },
+    {
+      key: "local",
+      selected: local.selectedId,
+      onSelect: local.select,
+      options: localOptions,
+      groups: localGroups.length > 0 ? localGroups : undefined,
+      selectDisabled: local.options.length === 0,
+      onSend: handleLocalSend,
+      sendLabel: localStatus.type === "sending" ? t.zebraPrint.sending : t.zebraPrint.send,
+      sendDisabled: !local.selectedId || local.options.length === 0 || local.loading || localStatus.type === "sending" || locked,
+      status: localViewStatus,
+      extra: (
+        <div className="flex flex-col gap-1">
+          {local.selectedId && kindOf(local.selectedId) === "label" && (
+            <p className="font-mono text-[10px] text-muted">
+              {cmdSetOf(local.selectedId) === "tspl" ? "指令集：TSPL（图像直发，走 Spooler RAW）" : "指令集：ZPL"}
+            </p>
+          )}
+          {addressCheck(localStatus.type === "sending")}
+        </div>
+      ),
+    },
+    {
+      key: "usb",
+      selected: usb.selectedId,
+      onSelect: usb.select,
+      options: pickerOptions(t, usb),
+      selectDisabled: usb.options.length === 0,
+      onSend: handleUsbSend,
+      sendLabel: usbStatus.type === "sending" ? t.zebraPrint.sending : t.zebraPrint.send,
+      sendDisabled: !usb.selectedId || usb.options.length === 0 || usb.loading || usbStatus.type === "sending" || locked,
+      status: usbViewStatus,
+      extra: usbNeedsSetup ? (
+        <button
+          onClick={handleUsbSetup}
+          className="px-3 py-1.5 text-xs font-mono rounded border border-border text-muted hover:text-text hover:bg-surface-2 transition-colors"
+        >
+          {t.zebraPrint.usbSetupAccess}
+        </button>
+      ) : (
+        addressCheck(usbStatus.type === "sending")
+      ),
+    },
+    {
+      key: "server",
+      selected: server.selectedId,
+      onSelect: server.select,
+      options: pickerOptions(t, server),
+      selectDisabled: server.options.length === 0,
+      onSend: handleServerSend,
+      sendLabel: serverStatus.type === "sending" ? t.zebraPrint.sending : t.zebraPrint.send,
+      sendDisabled: !server.selectedId || server.options.length === 0 || server.loading || serverStatus.type === "sending" || locked,
+      status: serverViewStatus,
+      extra: addressCheck(serverStatus.type === "sending") ?? undefined,
+    },
+  ];
+  const activeView = views.find((v) => v.key === way);
+  const offer = queryOffer(t.zebraPrint, query, way, printReach);
+  const netSendDisabled = !host || netStatus.type === "sending" || locked;
+  const action = (send: ReactNode, sendDisabled: boolean): ReactNode =>
+    offer.queries ? <DocumentQueryAction zpl={zpl} label={queryButtonText(t.zebraPrint, query)} transport={way} disabled={sendDisabled} onFailure={onReadFailure} /> : send;
+
+  if (way === "network") {
+    return (
+      <div className="flex flex-col gap-3 p-4">
+        {window.location.protocol === "https:" && (
+          <p className="font-mono text-[10px] text-yellow-400">
+            {t.zebraPrint.httpsWarning}
+          </p>
+        )}
+        <PrinterAddressFields />
+
+        <QueryHints hints={offer.hints} />
+
+        <div className="flex items-start justify-between gap-2">
+          {addressCheck(netStatus.type === "sending") ?? <span />}
+          {action(
+            <button onClick={handleNetworkSend} disabled={netSendDisabled} className={primaryButtonCls}>
+              {netStatus.type === "sending" ? t.zebraPrint.sending : t.zebraPrint.send}
+            </button>,
+            netSendDisabled,
+          )}
+        </div>
+
+        <StatusMessage status={netStatus} />
+
+        {/* 审计入口：每次发送的结果都在这里，失败件可重发。 */}
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => setAuditOpen(true)}
+            className="self-start px-3 py-1.5 text-xs font-mono rounded border border-border text-muted hover:text-text hover:bg-surface-2 transition-colors"
+          >
+            打印日志
+          </button>
+          <span className="font-mono text-[10px] text-muted">连接失败自动重试 2 次</span>
+        </div>
+        {auditOpen && <PrintAuditDialog onClose={() => setAuditOpen(false)} />}
+      </div>
+    );
+  }
+
+  return activeView ? (
+    <TransportBody
+      view={activeView}
+      fieldLabel={t.zebraPrint.printer}
+      hints={offer.hints}
+      action={action(
+        <button onClick={activeView.onSend} disabled={activeView.sendDisabled} className={primaryButtonCls}>
+          {activeView.sendLabel}
+        </button>,
+        activeView.sendDisabled,
+      )}
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={() => setAuditOpen(true)}
+            className="self-start px-3 py-1.5 text-xs font-mono rounded border border-border text-muted hover:text-text hover:bg-surface-2 transition-colors"
+          >
+            打印日志
+          </button>
+          {auditOpen && <PrintAuditDialog onClose={() => setAuditOpen(false)} />}
+        </>
+      }
+    />
+  ) : null;
+}

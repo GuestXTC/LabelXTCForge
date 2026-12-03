@@ -1,0 +1,654 @@
+import { useEffect, useRef, useState, type ComponentType, type SVGProps } from "react";
+import { DndContext, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { makePaletteCollision } from "../dnd/collision";
+import { ObjectPalette } from "./Palette/ObjectPalette";
+import { PaletteViewToggle } from "./Palette/PaletteViewToggle";
+import { PaletteEditToggle } from "./Palette/PaletteEditToggle";import { LabelCanvas } from "./Canvas/LabelCanvas";
+import { Ribbon } from "./Ribbon";
+import { ToolRail } from "./Palette/ToolRail";
+import { MenuBar } from "./Chrome/MenuBar";
+import { StatusBar } from "./Chrome/StatusBar";
+import { ZoomPill } from "./Chrome/ZoomPill";
+import { DocumentTabs } from "./Documents/DocumentTabs";
+import { SourceShadowSync } from "./SourceShadowSync";
+import type { LabelCanvasHandle } from "./Canvas/LabelCanvas";
+import { RightSidebar } from "./RightSidebar/RightSidebar";
+import { HistoryDropdown } from "./History/HistoryDropdown";
+import { ZPLOutput } from "./Output/ZPLOutput";
+import { ZplImportModal } from "./Output/ZplImportModal";
+import { VariableMappingModal } from "./Variables/VariableMappingModal";
+import { ConnectDataWizard } from "./Variables/ConnectDataWizard";
+import { CsvImportConfirmDialog } from "./Variables/CsvImportConfirmDialog";
+import { OutputDialog } from "./Output/OutputDialog";
+import {
+  DropdownMenu,
+  DropdownItem,
+  DropdownSeparator,
+} from "./ui/DropdownMenu";
+import { GitHubIcon } from "./ui/GitHubIcon";
+import { Tooltip } from "./ui/Tooltip";
+import {
+  ArrowUturnLeftIcon,
+  ArrowUturnRightIcon,
+  ArrowUpTrayIcon,
+  ArrowDownTrayIcon,
+  DocumentPlusIcon,
+  DocumentDuplicateIcon,
+  FolderOpenIcon,
+  DocumentArrowDownIcon,
+  TableCellsIcon,
+  PrinterIcon,
+  Cog6ToothIcon,
+  XMarkIcon,
+  SunIcon,
+  MoonIcon,
+  GlobeAltIcon,
+} from "@heroicons/react/16/solid";
+import { useLabelStore, useHistory, selectEffectivePreviewProvider, selectEditorFrozen, selectSourceEditing, selectSourceEditDirty, selectDocumentEmits } from "../store/labelStore";
+import { datasetTimestamp } from "@zplab/core/types/DataSource";
+import { isCurrentDataContext, settleDatasetReplace } from "../store/datasetActions";
+import { ConfirmDialog } from "./ui/ConfirmDialog";
+import { formatTemplate } from "../lib/formatTemplate";
+import { buildMenuModel, type MenuFlags, type MenuItemId } from "../lib/menuModel";
+import { NativeMenuBridge } from "./NativeMenuBridge";
+import type { MenuHandlers } from "../hooks/useNativeMenu";
+import { isDesktopShell, isMacDesktop } from "../lib/platform";
+import { acceptAttr, DESIGN_OPEN_FILTER, CSV_FILTER } from "../lib/fileDialogs";
+import { openExternal, REPO_URL } from "../lib/openExternal";
+import { PdfExportDialog } from "./Output/PdfExportDialog";
+import { usePdfExport } from "../hooks/usePdfExport";
+import { PrinterSettingsModal } from "./PrinterSettings/PrinterSettingsModal";
+import { Gs1ContentModal } from "./Barcode/Gs1ContentModal";
+import { ContentBuilderModal } from "./Barcode/ContentBuilderModal";
+import { VariableBuilderModal } from "./Properties/VariableBuilderModal";
+import { mmToUnit } from "@zplab/core/lib/units";
+import { localeOptions } from "../locales";
+import { useT } from "../hooks/useT";
+import { kbd } from "../lib/kbd";
+import { useGlobalShortcuts } from "../hooks/useGlobalShortcuts";
+import { useDesignFileActions } from "../hooks/useDesignFileActions";
+import { useOpenDesignFromOs } from "../hooks/useOpenDesignFromOs";
+import { useMcpBridge } from "../hooks/useMcpBridge";
+import { useCsvImportActions } from "../hooks/useCsvImportActions";
+import { useZplImportExport } from "../hooks/useZplImportExport";
+import { useOutputPanel, OUTPUT_DEFAULT_H } from "../hooks/useOutputPanel";
+import { useCollapsiblePanel } from "../hooks/useCollapsiblePanel";
+import { PaneToggle } from "./ui/PaneToggle";
+
+/** Icons per menu item id, shared by both surfaces: the DOM dropdown renders
+ *  them as components, the native menu rasterizes them (useNativeMenu). */
+const MENU_ICONS: Partial<Record<MenuItemId, ComponentType<SVGProps<SVGSVGElement>>>> = {
+  new: DocumentPlusIcon,
+  addPage: DocumentDuplicateIcon,
+  importZpl: ArrowUpTrayIcon,
+  settings: Cog6ToothIcon,
+  exportZpl: ArrowDownTrayIcon,
+  exportBatch: ArrowDownTrayIcon,
+  openDesign: FolderOpenIcon,
+  saveDesign: DocumentArrowDownIcon,
+  importCsv: TableCellsIcon,
+  connectData: TableCellsIcon,
+  output: PrinterIcon,
+  undo: ArrowUturnLeftIcon,
+  redo: ArrowUturnRightIcon,
+  github: GitHubIcon,
+};
+
+export function AppShell() {
+  const t = useT();
+  const label = useLabelStore((s) => s.label);
+  const pages = useLabelStore((s) => s.pages);
+  const selectObject = useLabelStore((s) => s.selectObject);
+  const addPage = useLabelStore((s) => s.addPage);
+  const setPrinterSettingsTab = useLabelStore((s) => s.setPrinterSettingsTab);
+  const theme = useLabelStore((s) => s.theme);
+  const setTheme = useLabelStore((s) => s.setTheme);
+  const locale = useLabelStore((s) => s.locale);
+  const setLocale = useLabelStore((s) => s.setLocale);
+  const userError = useLabelStore((s) => s.userError);
+  const clearUserError = useLabelStore((s) => s.clearUserError);
+  const replacedDesign = useLabelStore((s) => s.replacedDesign);
+  const restoreReplacedDesign = useLabelStore((s) => s.restoreReplacedDesign);
+  const dismissReplacedDesign = useLabelStore((s) => s.dismissReplacedDesign);
+  const sourceEditDirty = useLabelStore(selectSourceEditDirty);
+  const renderer = useLabelStore(selectEffectivePreviewProvider);
+  const pageCount = useLabelStore((s) => s.pages.length);
+  const appUpdate = useLabelStore((s) => s.appUpdate);
+  const checkForAppUpdate = useLabelStore((s) => s.checkForAppUpdate);
+  const installAppUpdate = useLabelStore((s) => s.installAppUpdate);
+  const relaunchApp = useLabelStore((s) => s.relaunchApp);
+  const quitApp = useLabelStore((s) => s.quitApp);
+  const dismissAppUpdate = useLabelStore((s) => s.dismissAppUpdate);
+
+  // Silent one-shot update check; only an actual update surfaces a banner.
+  useEffect(() => {
+    void checkForAppUpdate(false);
+  }, [checkForAppUpdate]);
+
+  // Bridge the theme preference to <html data-theme> so the CSS variables in
+  // index.css pick it up.
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+  const { undo, redo, pastStates, futureStates } = useHistory();
+  const canvasSettings = useLabelStore((s) => s.canvasSettings);
+  const setCanvasSettings = useLabelStore((s) => s.setCanvasSettings);
+  const { showGrid, snapEnabled, snapSizeMm, smartSnapEnabled, selectionGuidesEnabled, unit } = canvasSettings;
+
+  // A frozen editor no-ops undo/redo (see useHistory); reflect that on the
+  // buttons so they aren't enabled-but-dead, matching the gated history dropdown.
+  const editorFrozen = useLabelStore(selectEditorFrozen);
+  const canUndo = pastStates.length > 0 && !editorFrozen;
+  const canRedo = futureStates.length > 0 && !editorFrozen;
+  const hasObjects = pages.some((p) => p.objects.length > 0);
+  const documentEmits = useLabelStore(selectDocumentEmits);
+  const sourceEditing = useLabelStore(selectSourceEditing);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+  );
+  const paletteEditing = useLabelStore((s) => s.paletteEditing);
+  const collisionDetection = makePaletteCollision(paletteEditing);
+
+  useGlobalShortcuts();
+  useMcpBridge();
+  // 双击 .prn 打开（首次启动带参数 / 已运行时由单实例事件转发）。
+  useOpenDesignFromOs();
+  const { handleNew, handleSave, handleOpen, handleLoad, loadInputRef } = useDesignFileActions();
+  const {
+    csvInputRef,
+    handleCsvImport,
+    openCsvPicker,
+    pendingImport,
+    confirmPendingImport,
+    cancelPendingImport,
+  } = useCsvImportActions();
+  const mappingModalOpen = useLabelStore((s) => s.mappingModalOpen);
+  const connectWizardOpen = useLabelStore((s) => s.connectWizardOpen);
+  const openConnectWizard = useLabelStore((s) => s.openConnectWizard);
+  const pendingDatasetReplace = useLabelStore((s) => s.pendingDatasetReplace);
+  const datasetFetchToken = useLabelStore((s) => s.datasetFetchToken);
+  // A context bump while the replace confirm is open (doc swap, foreign load)
+  // supersedes it; drop actively so the deferred fetch promise settles instead
+  // of leaking behind the hidden dialog.
+  useEffect(() => {
+    if (pendingDatasetReplace && pendingDatasetReplace.token !== datasetFetchToken) {
+      settleDatasetReplace(false);
+    }
+  }, [pendingDatasetReplace, datasetFetchToken]);
+  const closeMappingModal = useLabelStore((s) => s.closeMappingModal);
+  // Remount the mapping modal when the dataset changes (e.g. importing from its
+  // own empty state) so its open-time draft re-seeds with the new data. The
+  // timestamp is unique per import/fetch, so it also catches re-loading the
+  // same file or table (which a name key would miss).
+  const datasetKey = useLabelStore((s) => s.dataset && datasetTimestamp(s.dataset.source));
+  // Imperative handle to the canvas: live render bboxes for the properties panel and the label capture for print and PDF.
+  const canvasRef = useRef<LabelCanvasHandle>(null);
+  const { progress: pdfProgress, exportPdf, exportBatchPdf, cancel: cancelPdfExport } = usePdfExport(canvasRef);
+  const {
+    showZplImport,
+    openZplImport,
+    closeZplImport,
+    outputSource,
+    openOutput,
+    closeOutput,
+    currentZpl,
+    handleDownload,
+    handleExportBatch,
+    canBatchExport,
+    batchRowCount,
+    handlePrint,
+    handlePrintTspl,
+    handleExportPng,
+  } = useZplImportExport(canvasRef);
+  // The panel may grow until the main row has no height left.
+  const mainRowRef = useRef<HTMLDivElement>(null);
+  const outputPanel = useOutputPanel(OUTPUT_DEFAULT_H, sourceEditing, () => mainRowRef.current?.getBoundingClientRect().top ?? 0);
+  const leftPanel = useCollapsiblePanel("zpl-panel-left");
+  const rightPanel = useCollapsiblePanel("zpl-panel-right");
+  // 组件库抽屉：默认收起，只留左侧图标导轨；需要全量条码/收藏时展开。
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const setSidebarTab = useLabelStore((s) => s.setSidebarTab);
+
+  // One menu model for both surfaces: the DOM dropdown in the web header, and the native OS menu on
+  // the desktop, where the header row is not rendered at all.
+  const menuFlags: MenuFlags = {
+    hasObjects,
+    documentEmits,
+    sourceEditing,
+    editorFrozen,
+    canBatchExport,
+    batchRowCount,
+    connectDataWizard: isDesktopShell,
+    canBatchPdf: renderer !== "none",
+    pdfCurrentPageOnly: renderer === "none" && pageCount > 1,
+    canUndo,
+    canRedo,
+    // On macOS quit lives in the app submenu (Cmd+Q), not the File section.
+    includeQuit: isDesktopShell && !isMacDesktop,
+  };
+  const menuModel = buildMenuModel(t, menuFlags);
+  const menuHandlers: MenuHandlers = {
+    new: handleNew,
+    addPage,
+    importZpl: openZplImport,
+    settings: () => setPrinterSettingsTab("appSettings"),
+    exportZpl: handleDownload,
+    exportBatch: handleExportBatch,
+    openDesign: handleOpen,
+    saveDesign: handleSave,
+    importCsv: openCsvPicker,
+    connectData: openConnectWizard,
+    output: openOutput,
+    undo: () => undo(),
+    redo: () => redo(),
+    github: () => openExternal(REPO_URL),
+    // Desktop-only item (includeQuit); never reached on web.
+    quit: () => void quitApp(),
+  };
+  return (
+    <div className="flex flex-col h-screen overflow-hidden bg-bg text-text font-sans">
+      <SourceShadowSync />
+      {/* Desktop: the menu model renders as the native OS menu; undo/redo and
+          the history timeline ride its Edit menu plus the keyboard shortcuts,
+          and theme/language live in the settings. */}
+      {/* 二次开发：Windows 上改为窗口内的自绘菜单栏（MenuBar），不再挂系统原生菜单，
+          否则标题栏下会多出一条"文件/编辑/帮助"，与自绘栏重复。macOS 仍保留系统菜单（平台惯例）。 */}
+      {isDesktopShell && isMacDesktop && (
+        <NativeMenuBridge
+          model={menuModel}
+          submenuLabels={{ file: t.app.file, edit: t.app.editMenu, help: t.app.helpMenu, quit: t.app.quitMenu }}
+          handlers={menuHandlers}
+          icons={MENU_ICONS}
+        />
+      )}
+      {/* Header: web only; the desktop build has no header row. */}
+      {!isDesktopShell && (
+        <header className="h-11 shrink-0 flex items-center justify-between px-4 border-b border-border bg-surface-2">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => selectObject(null)}
+              className="text-accent font-semibold tracking-tight text-sm hover:opacity-75 transition-opacity"
+            >
+              LabelXTCForge
+            </button>
+            <span className="text-border-2 select-none">·</span>
+            <span className="font-mono text-xs text-muted">
+              {mmToUnit(label.widthMm, unit)} × {mmToUnit(label.heightMm, unit)} {unit} · {label.dpmm} dpmm
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <div className="w-px h-4 bg-border mx-1" />
+
+            <Tooltip content={`${t.app.undo} (${kbd('Z')})`}>
+              <button
+                onClick={() => undo()}
+                disabled={!canUndo}
+                aria-label={t.app.undo}
+                className="p-1.5 rounded text-muted hover:text-text hover:bg-border disabled:opacity-25 disabled:cursor-not-allowed transition-colors"
+              >
+                <ArrowUturnLeftIcon className="w-3.5 h-3.5" />
+              </button>
+            </Tooltip>
+            <Tooltip content={`${t.app.redo} (${kbd('Z', { shift: true })})`}>
+              <button
+                onClick={() => redo()}
+                disabled={!canRedo}
+                aria-label={t.app.redo}
+                className="p-1.5 rounded text-muted hover:text-text hover:bg-border disabled:opacity-25 disabled:cursor-not-allowed transition-colors"
+              >
+                <ArrowUturnRightIcon className="w-3.5 h-3.5" />
+              </button>
+            </Tooltip>
+            <HistoryDropdown />
+
+            <div className="w-px h-4 bg-border mx-1" />
+
+            {/* Theme, language, GitHub: web-header power gestures, unchanged
+                from the pre-native-menu layout. Desktop has no header. */}
+            <Tooltip content={theme === "dark" ? t.app.themeLight : t.app.themeDark}>
+              <button
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                aria-label={t.app.themeToggle}
+                className="p-1.5 rounded text-muted hover:text-text hover:bg-border transition-colors"
+              >
+                {theme === "dark" ? (
+                  <SunIcon className="w-3.5 h-3.5" />
+                ) : (
+                  <MoonIcon className="w-3.5 h-3.5" />
+                )}
+              </button>
+            </Tooltip>
+
+            <DropdownMenu
+              label={<GlobeAltIcon className="w-3.5 h-3.5" />}
+              ariaLabel={t.printerSettings.app.language}
+              maxHeight="260px"
+            >
+              {localeOptions().map(({ value, label }) => (
+                <DropdownItem
+                  key={value}
+                  onClick={() => setLocale(value)}
+                  shortcut={value === locale ? "✓" : undefined}
+                >
+                  {label}
+                </DropdownItem>
+              ))}
+            </DropdownMenu>
+
+            <Tooltip content="GitHub">
+              <a
+                href={REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="GitHub"
+                className="p-1.5 rounded text-muted hover:text-text hover:bg-border transition-colors"
+              >
+                <GitHubIcon className="w-3.5 h-3.5" />
+              </a>
+            </Tooltip>
+
+            <div className="w-px h-4 bg-border mx-1" />
+
+            <DropdownMenu label={t.app.file}>
+              {menuModel.file.map((section, i) => (
+                <div key={i} className="contents">
+                  {i > 0 && <DropdownSeparator />}
+                  {section.map((item) => (
+                    <DropdownItem
+                      key={item.id}
+                      icon={MENU_ICONS[item.id]}
+                      onClick={menuHandlers[item.id]}
+                      disabled={!item.enabled}
+                    >
+                      {item.label}
+                    </DropdownItem>
+                  ))}
+                </div>
+              ))}
+            </DropdownMenu>
+          </div>
+        </header>
+      )}
+
+      {/* Web only: desktop routes open/import through native dialogs
+          (lib/fileDialogs), so these inputs never fire there. */}
+      {!isDesktopShell && (
+        <>
+          <input
+            ref={loadInputRef}
+            type="file"
+            accept={acceptAttr(DESIGN_OPEN_FILTER)}
+            className="hidden"
+            onChange={handleLoad}
+          />
+          <input
+            ref={csvInputRef}
+            type="file"
+            accept={acceptAttr(CSV_FILTER)}
+            className="hidden"
+            onChange={handleCsvImport}
+          />
+        </>
+      )}
+
+      {/* Notices */}
+      {(appUpdate.phase === "available" || appUpdate.phase === "installing" || appUpdate.phase === "installed" || appUpdate.phase === "error") && (
+        <div className="shrink-0 flex items-center gap-3 px-4 py-2 bg-accent-dim border-b border-border font-mono text-[10px] text-text">
+          <span className="flex-1">
+            {appUpdate.phase === "error"
+              ? formatTemplate(t.app.updateErrorFmt, { error: appUpdate.message })
+              : appUpdate.phase === "installing"
+                ? t.app.updateInstalling
+                : appUpdate.phase === "installed"
+                  ? t.app.updateInstalled
+                  : formatTemplate(t.app.updateAvailableFmt, { version: appUpdate.version })}
+          </span>
+          {appUpdate.phase === "available" && (
+            <button
+              onClick={() => void installAppUpdate()}
+              className="shrink-0 px-2 py-0.5 rounded bg-accent text-bg hover:opacity-90 transition-opacity"
+            >
+              {t.app.updateInstall}
+            </button>
+          )}
+          {appUpdate.phase === "installed" && (
+            <button
+              onClick={() => void relaunchApp()}
+              className="shrink-0 px-2 py-0.5 rounded bg-accent text-bg hover:opacity-90 transition-opacity"
+            >
+              {t.app.updateRestart}
+            </button>
+          )}
+          {appUpdate.phase !== "installing" && (
+            <button
+              onClick={dismissAppUpdate}
+              className="text-muted hover:text-text transition-colors"
+              aria-label={t.app.dismiss}
+            >
+              <XMarkIcon className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      )}
+      {replacedDesign && (
+        <div className="shrink-0 flex items-center gap-3 px-4 py-2 bg-warning/10 border-b border-warning/40 font-mono text-[10px] text-warning">
+          <span className="flex-1">
+            {formatTemplate(replacedDesign.source === 'agent' ? t.app.replacedByAgentFmt : t.app.restoredFromAgentFmt, { n: String(replacedDesign.objects) })}
+          </span>
+          <Tooltip content={sourceEditDirty ? t.printerSettings.frozenHint : undefined}>
+            <button
+              onClick={restoreReplacedDesign}
+              disabled={sourceEditDirty}
+              className="text-warning hover:text-text disabled:opacity-40 transition-colors shrink-0"
+            >
+              {replacedDesign.source === 'agent' ? t.app.restoreReplaced : t.app.restoreAgentDesign}
+            </button>
+          </Tooltip>
+          <button
+            onClick={dismissReplacedDesign}
+            className="text-warning/70 hover:text-warning transition-colors"
+            aria-label={t.app.dismiss}
+          >
+            <XMarkIcon className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+      {userError && (
+        <div className="shrink-0 flex items-center gap-3 px-4 py-2 bg-red-950/40 border-b border-red-800/50 font-mono text-[10px] text-red-300">
+          <span className="flex-1">{userError.message}</span>
+          {userError.retryExport && (
+            <button
+              onClick={handleDownload}
+              className="flex items-center gap-1 text-red-300 hover:text-red-100 transition-colors shrink-0"
+            >
+              <ArrowDownTrayIcon className="w-3.5 h-3.5" />
+              {t.app.exportZpl}
+            </button>
+          )}
+          <button
+            onClick={clearUserError}
+            className="text-red-400 hover:text-red-200 transition-colors"
+            aria-label={t.app.dismiss}
+          >
+            <XMarkIcon className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      <MenuBar
+        onNew={handleNew}
+        onOpen={handleOpen}
+        onSave={handleSave}
+        onImportZpl={openZplImport}
+        onExportZpl={handleDownload}
+        onImportCsv={openCsvPicker}
+        onConnectData={openConnectWizard}
+        onUndo={() => undo()}
+        onRedo={() => redo()}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onOutput={openOutput}
+        onPrinterSettings={() => setPrinterSettingsTab("appSettings")}
+        onOutputSettings={() => setPrinterSettingsTab("output")}
+        onAddPage={addPage}
+        onLabelSettings={() => {
+          rightPanel.expand();
+          setSidebarTab("properties");
+        }}
+        showGrid={showGrid}
+        onToggleGrid={() => setCanvasSettings({ showGrid: !showGrid })}
+        snapEnabled={snapEnabled}
+        onToggleSnap={() => setCanvasSettings({ snapEnabled: !snapEnabled })}
+        onToggleLeft={leftPanel.collapsed ? leftPanel.expand : leftPanel.collapse}
+        onToggleRight={rightPanel.collapsed ? rightPanel.expand : rightPanel.collapse}
+        onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
+        onGithub={() => void openExternal(REPO_URL)}
+      />
+
+      {/* 功能区：仿 Office 的分组工具条，桌面版也有（原桌面版无顶部栏）。 */}
+      <Ribbon
+        onNew={handleNew}
+        onOpen={handleOpen}
+        onSave={handleSave}
+        onImport={openZplImport}
+        onExport={handleDownload}
+        onPrint={openOutput}
+        onPreview={openOutput}
+        standaloneHeader={isDesktopShell}
+        onUndo={() => undo()}
+        onRedo={() => redo()}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        documentMeta={`${mmToUnit(label.widthMm, unit)} × ${mmToUnit(label.heightMm, unit)} ${unit} · ${label.dpmm} dpmm`}
+      />
+
+      {/* 文档标签栏：同时开多份设计，切换/关闭都在这里。 */}
+      <DocumentTabs />
+
+      {/* Main area: 3 columns */}
+      <DndContext sensors={sensors} collisionDetection={collisionDetection}>
+      <div ref={mainRowRef} className="flex flex-1 min-h-0 overflow-hidden gap-2 px-2 pb-2">
+        {leftPanel.collapsed ? (
+          <PaneToggle side="left" open={false} title={t.app.expand} onToggle={leftPanel.expand} />
+        ) : (
+          <>
+            <aside className="ui-panel w-[68px] shrink-0 flex flex-col min-h-0">
+              <ToolRail onOpenLibrary={() => setLibraryOpen((v) => !v)} />
+            </aside>
+            {libraryOpen && (
+              <aside className="ui-panel w-[228px] shrink-0 flex flex-col min-h-0">
+                <div className="shrink-0 flex items-center justify-between border-b border-border bg-surface px-2 py-1">
+                  <span className="text-[11px] font-medium text-text">组件库</span>
+                  <div className="flex items-center">
+                    <PaletteEditToggle />
+                    <PaletteViewToggle />
+                  </div>
+                </div>
+                <ObjectPalette />
+              </aside>
+            )}
+          </>
+        )}
+
+        <main className="ui-panel relative flex-1 min-h-0 overflow-hidden">
+          <LabelCanvas
+            ref={canvasRef}
+            unit={unit}
+            showGrid={showGrid}
+            onGridToggle={() => setCanvasSettings({ showGrid: !showGrid })}
+            snapEnabled={snapEnabled}
+            onSnapToggle={() => setCanvasSettings({ snapEnabled: !snapEnabled })}
+            smartSnapEnabled={smartSnapEnabled}
+            selectionGuidesEnabled={selectionGuidesEnabled}
+            onSelectionGuidesToggle={() => setCanvasSettings({ selectionGuidesEnabled: !selectionGuidesEnabled })}
+            snapSizeMm={snapSizeMm}
+            onSnapSizeChange={(v) => setCanvasSettings({ snapSizeMm: v })}
+            zoom={canvasSettings.zoom}
+            onZoomChange={(v) => setCanvasSettings({ zoom: v })}
+            viewRotation={canvasSettings.viewRotation}
+            onViewRotationChange={(v) => setCanvasSettings({ viewRotation: v })}
+            onOpenProperties={rightPanel.expand}
+          />
+          <ZoomPill />
+        </main>
+
+        {rightPanel.collapsed ? (
+          <PaneToggle side="right" open={false} title={t.app.expand} onToggle={rightPanel.expand} />
+        ) : (
+          <RightSidebar canvasRef={canvasRef} onCollapse={rightPanel.collapse} />
+        )}
+      </div>
+      </DndContext>
+
+      {/* Output panel: shrinkable, unlike the header and the notices, so a tall panel claims the main row's space first. */}
+      <div
+        className="ui-panel mx-2 mb-2 min-h-0 flex flex-col"
+        style={{ height: outputPanel.collapsed ? "auto" : outputPanel.height }}
+      >
+        <div className="flex-1 overflow-hidden">
+          <ZPLOutput
+            collapsed={outputPanel.collapsed}
+            onCollapse={outputPanel.collapse}
+            onExpand={outputPanel.expand}
+            onResizeMouseDown={outputPanel.onMouseDown}
+          />
+        </div>
+      </div>
+
+      <StatusBar />
+
+      {showZplImport && <ZplImportModal onClose={closeZplImport} />}
+      {mappingModalOpen && !connectWizardOpen && (
+        <VariableMappingModal
+          key={datasetKey ?? "none"}
+          onClose={closeMappingModal}
+          onImportCsv={openCsvPicker}
+        />
+      )}
+      {connectWizardOpen && <ConnectDataWizard />}
+      {/* Token gate: a doc/context swap leaves the local pending state stale, so
+          hide the dialog rather than let it hover over the new document. */}
+      {pendingImport && isCurrentDataContext(pendingImport.token) && (
+        <CsvImportConfirmDialog
+          pending={pendingImport}
+          onConfirm={confirmPendingImport}
+          onCancel={cancelPendingImport}
+        />
+      )}
+      {/* Replace confirm for fetched sources (excel/db); same token gate as the
+          sibling pending dialogs, and settleDatasetReplace re-checks on click. */}
+      {pendingDatasetReplace && isCurrentDataContext(pendingDatasetReplace.token) && (
+        <ConfirmDialog
+          message={formatTemplate(t.variables.csvReplaceCsvBodyFmt, {
+            old: pendingDatasetReplace.oldName,
+            new: pendingDatasetReplace.newName,
+          })}
+          confirmLabel={t.variables.csvReplaceAction}
+          cancelLabel={t.variables.cancel}
+          onConfirm={() => settleDatasetReplace(true)}
+          onCancel={() => settleDatasetReplace(false)}
+        />
+      )}
+      {outputSource && (
+        <OutputDialog
+          zpl={currentZpl}
+          source={outputSource}
+          facts={menuFlags}
+          onClose={closeOutput}
+          onPrintImage={handlePrint}
+          onPrintTspl={handlePrintTspl}
+          capturePreview={async () => (await canvasRef.current?.captureLabel()) ?? null}
+          onExportPdf={(scope) => (scope === "batch" ? exportBatchPdf() : exportPdf())}
+          onExportPng={handleExportPng}
+        />
+      )}
+      {pdfProgress && <PdfExportDialog progress={pdfProgress} onCancel={cancelPdfExport} />}
+      <PrinterSettingsModal />
+      <Gs1ContentModal />
+      <ContentBuilderModal />
+      <VariableBuilderModal />
+    </div>
+  );
+}

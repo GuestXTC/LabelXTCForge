@@ -1,0 +1,83 @@
+import { isDesktopShell } from "./platform";
+import { errorMessage } from "./errorMessage";
+
+/** Mirrors the Rust LocalPrinter DTO (one OS print queue). */
+export interface LocalPrinter {
+  system_name: string;
+  name: string;
+  driver_name: string;
+  port_name: string;
+}
+
+export type LocalPrintResult = { kind: "sent" } | { kind: "error"; message: string };
+
+/** Hint only (sorting/labels), never filtering: a ZDesigner/ZPL driver or a USB
+ *  port strongly suggests a raw-ZPL-capable queue. */
+export function isLikelyZebra(p: LocalPrinter): boolean {
+  const d = p.driver_name.toLowerCase();
+  return d.includes("zdesigner") || d.includes("zpl") || d.includes("zebra") || p.port_name.toUpperCase().startsWith("USB");
+}
+
+/** 打印机分类（二次开发新增）：标签打印机 vs 其它打印机。
+ *  只影响列表分组与提示，不改变发送方式——标签机走原始 ZPL，其它打印机走系统队列。 */
+export type PrinterKind = "label" | "other";
+
+const LABEL_VENDORS = [
+  "zdesigner", "zebra", "zpl", "epl", "tsc", "godex", "argox", "sato", "datamax", "intermec",
+  "citizen", "cab ", "gainscha", "xprinter", "hprt", "deli", "brother ql", "brother td", "brother rj",
+  "标签", "label", "barcode", "条码",
+];
+
+export function printerKind(p: LocalPrinter): PrinterKind {
+  if (isLikelyZebra(p)) return "label";
+  const d = `${p.driver_name} ${p.name}`.toLowerCase();
+  if (LABEL_VENDORS.some((v) => d.includes(v))) return "label";
+  // 直通端口（RAW / 9100）通常是标签机的网络队列，但仍以驱动名为准，端口只作旁证。
+  return p.port_name.toUpperCase().startsWith("RAW") ? "label" : "other";
+}
+
+/** Desktop shell only: enumerates OS print queues via the Rust command; the web
+ *  build has no spooler access, so it returns nothing. */
+export async function listLocalPrinters(): Promise<LocalPrinter[]> {
+  if (!isDesktopShell) return [];
+  const { invoke } = await import("@tauri-apps/api/core");
+  const printers = await invoke<LocalPrinter[]>("list_printers");
+  // Likely-Zebra first, then by name (no OS-default: an office printer is a
+  // worse pick than the label printer for this app).
+  return [...printers].sort(
+    (a, b) => Number(isLikelyZebra(b)) - Number(isLikelyZebra(a)) || a.name.localeCompare(b.name),
+  );
+}
+
+export async function sendZplLocal(systemName: string, zpl: string): Promise<LocalPrintResult> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  try {
+    await invoke("send_zpl_local", { printer: systemName, zpl });
+    return { kind: "sent" };
+  } catch (e) {
+    return { kind: "error", message: errorMessage(e) };
+  }
+}
+
+/** 字节流直发（TSPL 的 BITMAP 数据段是二进制，字符串通道传不了，走 base64）。 */
+export async function sendRawLocal(systemName: string, bytes: Uint8Array): Promise<LocalPrintResult> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  let dataB64: string;
+  try {
+    const chunks: string[] = [];
+    // 逐块转，避免 112 KB 一次性 spread 爆栈。
+    const CHUNK = 0x8000;
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      chunks.push(String.fromCharCode(...bytes.subarray(i, i + CHUNK)));
+    }
+    dataB64 = btoa(chunks.join(""));
+  } catch (e) {
+    return { kind: "error", message: errorMessage(e) };
+  }
+  try {
+    await invoke("send_raw_local", { printer: systemName, dataB64 });
+    return { kind: "sent" };
+  } catch (e) {
+    return { kind: "error", message: errorMessage(e) };
+  }
+}

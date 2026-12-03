@@ -1,0 +1,83 @@
+import { designFileErrors } from '@zplab/core/lib/designFile';
+import { importZplText, routeSetupCommands } from '@zplab/core/lib/zplImportService';
+import { commitUsedImages } from '@zplab/core/lib/imageUsage';
+import { useLabelStore } from '../store/labelStore';
+import { dlabelToZpl, isDlabelDocument } from './dlabelImport';
+import { isXtcDoc, xtcDocToZpl } from './xtcDoc';
+
+export type LabelFileKind = 'design' | 'zpl' | 'dlabel' | 'xtc' | 'unknown';
+
+/**
+ * 本应用存出来的是 JSON 设计文件（默认扩展名 .prn）；别人给的原始 ZPL 指令文本；
+ * DLabel 系的标签文件（.ddl，XML）；以及旧 LabelGuestXTC 的 .xtc（JSON 工程）。
+ * 按内容判断，不靠扩展名，所有入口（打开 / 双击 / 已运行转发）都走这里。
+ */
+export function classifyLabelFile(text: string): LabelFileKind {
+  const head = text.replace(/^\uFEFF/, '').trimStart();
+  if (!head) return 'unknown';
+  if (head.startsWith('{')) {
+    // 两种 JSON 前缀相同：旧工程有 width/height + elements，本应用设计有 pages。
+    try {
+      if (isXtcDoc(JSON.parse(head))) return 'xtc';
+    } catch {
+      // 解析失败就照旧交给设计文件加载器报错。
+    }
+    return 'design';
+  }
+  if (isDlabelDocument(text)) return 'dlabel';
+  if (/^\^XA/.test(head) || (/^~/.test(head) && text.includes('^XA'))) return 'zpl';
+  return 'unknown';
+}
+
+/** 原始 ZPL 走导入管线，替换当前设计。 */
+function importAsZpl(zpl: string, dpmm: number): void {
+  const { applyZplImport } = useLabelStore.getState();
+  const imported = importZplText(zpl, dpmm);
+  // ZPL 里的 ^MMT/^JUS 之类机器指令交给既有路由逻辑处理，不弹额外询问。
+  const { printerProfile, pages } = routeSetupCommands('keep', imported);
+  applyZplImport({
+    mode: 'replace',
+    imported: {
+      labelConfig: imported.labelConfig,
+      pages,
+      variables: imported.variables,
+      batch: imported.batch,
+    },
+    profile: printerProfile,
+  });
+  commitUsedImages(pages, imported.decodedImages);
+}
+
+/**
+ * 读进来的文件按内容走对应管线：JSON → 设计文件；DLabel XML → 先转 ZPL 再导入；
+ * 纯 ZPL 文本 → 直接导入。都不认识就落到「不是有效的设计文件」错误，保留原提示。
+ */
+export function openLabelFileText(text: string): LabelFileKind {
+  const kind = classifyLabelFile(text);
+  const store = useLabelStore.getState();
+  if (kind === 'design') {
+    store.loadDesignText(text);
+    return kind;
+  }
+  if (kind === 'dlabel') {
+    // DLabel 的坐标是毫米、按文件里的 printerdpi 换算。用同一个 dpmm 生成和读回，
+    // 300dpi 的旧文件才不会被当成 203dpi 而整体缩水。
+    const converted = dlabelToZpl(text);
+    importAsZpl(converted.zpl, converted.dpmm);
+    return kind;
+  }
+  if (kind === 'zpl') {
+    importAsZpl(text, store.label.dpmm);
+    return kind;
+  }
+  if (kind === 'xtc') {
+    // 旧应用的工程 JSON 不是 XML：先翻成 DLabel XML 再复用同一条导入链路，
+    // 毫米→点、表格 formDataJson 的语义就只维护一份。
+    const doc = JSON.parse(text.replace(/^\uFEFF/, '')) as Parameters<typeof xtcDocToZpl>[0];
+    const converted = xtcDocToZpl(doc);
+    importAsZpl(converted.zpl, converted.dpmm);
+    return kind;
+  }
+  store.setUserError(designFileErrors.parse_error);
+  return kind;
+}

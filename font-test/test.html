@@ -1,0 +1,39 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:FULL;src:url('L_10646.TTF');}
+@font-face{font-family:TRUNC;src:url('L_10646-trunc.TTF');}
+body{background:#fff;margin:0;padding:12px;font-size:30px;width:820px}
+.row{margin:6px 0;white-space:nowrap}
+.lbl{font:12px monospace;color:#888}
+.a{font-family:FULL;}
+.b{font-family:TRUNC;}
+.c{font-family:FULL,"Microsoft YaHei",sans-serif;}
+</style></head><body>
+<div class="lbl">A: FULL Lucida (30px)</div>
+<div class="row a">苏州越阳电子样品 300mm*50 200mm*30 剥离力g 备注:膜胶保护</div>
+<div class="lbl">B: TRUNCATED Lucida (30px)</div>
+<div class="row b">苏州越阳电子样品 300mm*50 200mm*30 剥离力g 备注:膜胶保护</div>
+<div class="lbl">C: FULL Lucida + YaHei fallback</div>
+<div class="row c">苏州越阳电子样品 300mm*50 200mm*30 剥离力g 备注:膜胶保护</div>
+<div class="lbl">D: no font (default sans) 30px</div>
+<div class="row">苏州越阳电子样品 300mm*50 200mm*30 剥离力g 备注:膜胶保护</div>
+<canvas id="cv" width="1600" height="240" style="width:800px;height:120px;border:1px solid #ddd"></canvas>
+<script>
+const cv=document.getElementById('cv').getContext('2d');
+cv.scale(2,2);
+const s='苏州越阳电子样品 300mm*50';
+document.fonts.ready.then(()=>{
+  cv.font='30px TRUNC';
+  cv.fillStyle='#000';
+  cv.fillText(s,4,40);
+  cv.font='30px FULL';
+  cv.fillText(s,4,90);
+  // per-char advance report
+  let report='';
+  cv.font='30px TRUNC';
+  for(const ch of s){ report += ch+'='+cv.measureText(ch).width.toFixed(1)+' '; }
+  const w=document.createElement('pre'); w.id='rep'; w.style.font='12px monospace'; w.textContent=report; document.body.appendChild(w);
+});
+</script>
+</body></html>

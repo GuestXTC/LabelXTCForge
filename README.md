@@ -1,0 +1,129 @@
+# LabelXTCForge
+
+<img src="docs/logo.png" alt="LabelXTCForge logo" width="96" align="right" />
+
+LabelXTCForge 是一个可视化标签设计器，同时也是一个 ZPL 编辑器。可以跑在浏览器里，也可以作为桌面程序使用（Tauri 2 + React + Rust）。
+
+把对象拖到画布上、改属性、然后复制或导出 ZPL。导入的 ZPL 会作为可编辑的源保留下来。
+
+本项目基于开源项目 **ZPLab**（MIT，作者 u8array）二次开发，在原版基础上重做了打印链路、表格对象和界面，面向「所见即所印」的实际贴标场景。版权与署名要求见下方「版权与署名」一节。
+
+---
+
+## 亮点
+
+- **支持所有打印机**：Zebra 走 ZPL（网络 / USB / 系统打印队列），QR-588 等 TSPL 机型走内置 TSPL 直发，其它品牌只要有 Windows 驱动就能通过系统打印队列输出。
+- **支持表格**：表格是独立对象，整张表由一个 Canvas 一次绘制完成。可以拖内部竖线改列宽、拖横线改行高，右键合并 / 拆分单元格，单元格里直接写文字。
+- **能打开 DLabel 老文件**：`.ddl` 和 `.xtc` 是同一套 DLabel XML，直接打开转成可编辑设计（文字、条线、框、条码 / 二维码、表格网格都还原；内嵌图片暂不导入）。
+- **所见即所印**：画布用系统原字体渲染，打印时不再替换字体，避免「屏幕上好好的、打出来字叠在一起」。
+- 可视化画布：图层、对齐参考线、文本、序列号、28 种条码、形状、图片和图形符号。
+- 可编辑的 ZPL 源码，并附带每条 ZPL II 命令的参考。
+- 变量、CSV、Excel 和数据库批量。
+- GS1 与 EAN/UPC 内容构建器，带校验。
+- QR / Data Matrix / Aztec 内容构建器：网址、Wi-Fi、联系人、邮件、电话、短信、坐标，以及 QR 与 Data Matrix 上的 GS1 Digital Link。
+- 33 种界面语言，浅色 / 深色主题。
+- 桌面端内置 MCP 服务，可接本地 AI 助手。
+
+## 安装包
+
+当前版本安装包放在 [`installers/`](installers/) 目录，版本说明见 [`VERSIONS.md`](VERSIONS.md)。为 Windows x64 的 NSIS 安装程序：
+
+```powershell
+# 静默安装（覆盖升级）
+.\LabelXTCForge-定制版-0.9.1-x64-setup.exe /S
+```
+
+首次运行若被 SmartScreen 拦截，点「更多信息 → 仍要运行」即可（安装包未做签名）。
+
+## 快速上手
+
+### 1. 先设标签
+
+点空白画布取消选中，然后在 **属性** 页设置标签尺寸和打印分辨率。分辨率要和打印机一致，多数机型是 8 dot/mm（203 dpi），另有 6（152 dpi）、12（300 dpi）、24（600 dpi）。
+
+### 2. 加对象
+
+从左侧对象栏拖到画布，或双击直接放到中心。
+
+<details>
+<summary>对象栏里的条码</summary>
+
+**一维：** Code 128、GS1-128、Code 39、Code 93、EAN-13、EAN-8、UPC-A、UPC-E、UPC/EAN 扩展、GS1 Databar、交叉二五码
+
+**二维：** QR Code、Data Matrix、GS1 DataMatrix、PDF417、MicroPDF417、Aztec、Maxicode、CODABLOCK
+
+**传统码制：** Codabar、Code 11、Code 49、工业二五码、标准二五码、LOGMARS、MSI、Plessey、Planet Code、POSTNET、TLC39
+
+</details>
+
+### 3. 改属性
+
+选中对象后在 **属性** 页改内容、尺寸、字体和条码参数。Shift 点选或框选可以多选，位置和尺寸的改动会作用到所有选中对象。
+
+表格的编辑方式不同：选中表格后，**按在格子里拖 = 移动整张表**，**按在内部线上拖 = 改列宽 / 行高**，右键菜单可以合并、拆分单元格。
+
+### 4. 打印或导出
+
+底部 **ZPL** 面板实时显示生成的指令，**复制** 直接进剪贴板，**输出** 打开输出对话框。
+
+- **文件 → 导出 ZPL**：存 `.zpl`，或另存为 `.prn`
+- **文件 → 输出**：两种去向
+  - **打印**：Zebra 走网络、浏览器里的 Zebra Browser Print 代理，或桌面端的系统队列 / USB；TSPL 机型走内置直发；其它打印机通过系统打印对话框按驱动输出
+  - **文件**：导出 **PDF**（每个标签页一页）或 **PNG**（当前标签的画布快照）
+
+### 5. 保存设计
+
+**文件 → 保存设计** 写一个 `.prn`（内容是设计 JSON），包含导入的源和编辑器设置：分组、对象名、锁定与可见性、导出排除项、变量绑定。打开时按内容判断，旧版存下的 `.zpl` / `.json` 设计也能直接打开，DLabel 的 `.ddl` / `.xtc` 同样按内容识别后导入。
+
+> 除 `.prn` / `.zpl` / `.json` / `.ddl` / `.xtc` 之外不再支持其它格式；要加别的格式，直接用豆包或 DeepSeek 这类工具说清楚需求让它加即可。
+> JSON同源的标签软件如下，理论上AI都可以适配
+> 
+>
+> - TagSpaces：跨平台文件打标，标签存 sidecar json
+> - MizTagger：Windows 资源管理器右键打标，数据 json 保存
+> - Taganrog：单二进制跨平台，标签库整体 json
+> - Labelme：图像标注，输出 json 标注文件
+> - Label Studio：标注平台，支持 json 导入导出标注
+> - 百川标签工具：标签模板用 json，兼容 ZPL/TSPL
+> - JetLabel：Mac 标签工具，支持 json 数据源
+> - Trilium Notes：知识库，标签属性可导出 json
+> - Dlabel：标签软件，标签备份为 json
+> - TagStudio：文件图库标签管理，元数据开放可 json 导出
+>   
+
+## 从源码构建
+
+```bash
+pnpm install
+pnpm dev                              # 本地开发
+pnpm tauri build --bundles nsis       # 打 Windows 安装包
+```
+
+环境：Node 20+、pnpm 9+、Rust stable；Windows 上 `pnpm tauri build` 会自动准备 NSIS。
+
+校验：
+
+```bash
+pnpm exec tsc -b
+pnpm exec eslint src
+pnpm exec vitest run
+```
+
+## 自托管
+
+`docker/` 下有现成的 compose 配置，也可直接把 `dist/` 静态托管。Web 版没有本地打印通道，导出走文件。
+
+## 版权与署名
+
+本仓库是 **二次开发版**，请把下面的关系说清楚，避免把改动算到原作者头上：
+
+- **上游项目**：ZPLab，作者 u8array，MIT 协议。原始版权声明保留在 [`LICENSE`](LICENSE)（`Copyright (c) 2026 u8array`），本仓库未修改该文件。
+- **本定制版的改动**：打印链路重做（内置 TSPL 直发、系统原字体打印）、表格独立对象与手写 Canvas 绘制、界面按驰腾重排、新增 `.ddl` / `.xtc` 导入（转 ZPL 后走既有导入管线）、设计文件默认扩展名改为 `.prn` 等，均由本定制版作者完成，**不是上游作者的成果**。
+- **分发要求**：按 MIT 协议，再分发时须同时保留 `LICENSE` 与上述版权声明；对外介绍时请写「基于开源项目 ZPLab（MIT）二次开发」。
+- **商标**：Zebra 是 Zebra Technologies Corp. 的商标，本项目与其无隶属、无背书关系；其它商标归各自所有者。
+
+## 赞助
+
+感谢您的赞助！如果这个定制版帮你省了事，可以扫码请作者喝杯咖啡。
+
+<img src="docs/sponsor-wechat.jpg" alt="微信支付赞赏码" width="260" />

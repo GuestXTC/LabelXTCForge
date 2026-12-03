@@ -1,0 +1,76 @@
+import { useSyncExternalStore } from 'react';
+import { PlusIcon, XMarkIcon, DocumentTextIcon } from '@heroicons/react/16/solid';
+import {
+  closeDocument,
+  getDocuments,
+  newDocument,
+  subscribeDocuments,
+  switchDocument,
+} from '../../lib/documentTabs';
+
+/**
+ * 文档标签栏（密集界面做法）：方形标签 + 顶部 1px 线分隔，选中态靠 2px 强调色下划线
+ * 与字重，不靠填充和圆角；× 只在悬停的标签上出现。状态在 documentTabs 模块里。
+ * 启动时没有标签，第一次编辑 / 打开 / 保存才出现。
+ */
+export function DocumentTabs() {
+  const state = useSyncExternalStore(subscribeDocuments, getDocuments, getDocuments);
+
+  return (
+    <div
+      className="apple-tab-rail flex h-11 shrink-0 items-center gap-1 overflow-x-auto px-2 pt-1"
+      role="tablist"
+      aria-label="已打开的文档"
+    >
+      {state.tabs.map((tab) => {
+        const active = tab.id === state.activeId;
+        return (
+          <div
+            key={tab.id}
+            className={`group flex h-9 shrink-0 items-center rounded-md border px-3 transition-colors ${
+              active
+                ? 'border-border bg-surface shadow-[0_1px_2px_rgba(16,17,20,0.06)]'
+                : 'border-transparent hover:bg-surface/60'
+            }`}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-controls="label-canvas"
+              onClick={() => switchDocument(tab.id)}
+              className={`flex max-w-[220px] items-center gap-1.5 py-1.5 pr-1 text-[13.5px] ${
+                active ? 'font-semibold text-text' : 'font-normal text-muted hover:text-text'
+              }`}
+              title={tab.name}
+            >
+              <DocumentTextIcon className={`h-4 w-4 shrink-0 ${active ? 'text-accent' : 'text-muted'}`} />
+              <span className="truncate">{tab.name}</span>
+              {tab.dirty && <span className="text-accent" aria-label="未保存">•</span>}
+            </button>
+            <button
+              type="button"
+              onClick={() => closeDocument(tab.id)}
+              aria-label={`关闭 ${tab.name}`}
+              title="关闭"
+              className={`flex h-6 w-6 items-center justify-center text-muted transition-colors hover:text-text ${
+                active ? '' : 'opacity-0 group-hover:opacity-100'
+              }`}
+            >
+              <XMarkIcon className="h-3 w-3" />
+            </button>
+          </div>
+        );
+      })}
+      <button
+        type="button"
+        onClick={newDocument}
+        title="新建文档"
+        aria-label="新建文档"
+        className="ml-2 flex h-6 w-6 shrink-0 items-center justify-center self-center text-muted transition-colors hover:text-accent"
+      >
+        <PlusIcon className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
