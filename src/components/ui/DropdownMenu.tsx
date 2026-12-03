@@ -20,6 +20,8 @@ interface MenuProps {
   maxHeight?: string;
   /** Accessible name for the trigger; required when `label` is icon-only. */
   ariaLabel?: string;
+  /** Extra classes on the trigger, for callers that need a taller/wider button. */
+  triggerCls?: string;
 }
 
 export const menuPanelCls = 'z-50 min-w-47.5 bg-surface border border-border rounded-lg shadow-2xl overflow-y-auto [--anchor-gap:4px] focus:outline-none';
@@ -50,12 +52,12 @@ export function DropdownItem({ onClick, disabled, shortcut, icon: Icon, children
   );
 }
 
-export function DropdownMenu({ label, children, maxHeight, ariaLabel }: MenuProps) {
+export function DropdownMenu({ label, children, maxHeight, ariaLabel, triggerCls }: MenuProps) {
   // The anchor sets the panel's max-height, so the cap goes through --anchor-max-height.
   const style = maxHeight ? ({ '--anchor-max-height': maxHeight } as CSSProperties) : undefined;
   return (
     <Menu>
-      <MenuButton aria-label={ariaLabel} className={`${menuTriggerCls} gap-1 px-2.5 py-1 text-xs`}>
+      <MenuButton aria-label={ariaLabel} className={`${menuTriggerCls} ${triggerCls ?? 'gap-1 px-2.5 py-1 text-xs'}`}>
         {({ open }) => (
           <>
             {label}

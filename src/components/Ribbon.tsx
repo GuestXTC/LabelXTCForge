@@ -29,7 +29,8 @@ export interface RibbonActions {
   canUndo: boolean;
   canRedo: boolean;
   documentMeta?: string;
-  standaloneHeader?: boolean;
+  /** 「菜单」下拉，渲染在新建之前；由 AppShell 传入，避免这里再抄一套菜单结构。 */
+  menu?: React.ReactNode;
 }
 
 type Icon = typeof DocumentPlusIcon;
@@ -116,17 +117,13 @@ export function Ribbon(actions: RibbonActions) {
 
   return (
     <div className="shrink-0 border-b border-border bg-surface">
-      {actions.standaloneHeader && (
-        <div className="flex h-7 items-center justify-between border-b border-border px-3">
-          <div className="flex items-baseline gap-2">
-            <span className="text-[13px] font-semibold text-text">LabelXTCForge</span>
-            <span className="text-[11px] text-muted">标签设计</span>
-          </div>
-          {actions.documentMeta && <span className="font-mono text-[11px] text-muted">{actions.documentMeta}</span>}
-        </div>
-      )}
-
       <div className="flex h-[64px] items-center px-2">
+        {actions.menu && (
+          <>
+            <div className="flex items-center">{actions.menu}</div>
+            <Sep />
+          </>
+        )}
         <BigButton icon={DocumentPlusIcon} label="新建" onClick={actions.onNew} />
         <BigButton icon={FolderOpenIcon} label="打开" onClick={actions.onOpen} />
         <BigButton icon={ArrowDownTrayIcon} label="保存" onClick={actions.onSave} />
@@ -146,6 +143,9 @@ export function Ribbon(actions: RibbonActions) {
         <Sep />
         <QuickProps />
         <div className="ml-auto flex items-center gap-1">
+          {actions.documentMeta && (
+            <span className="mr-2 font-mono text-[11px] text-muted">{actions.documentMeta}</span>
+          )}
           <BigButton icon={EyeIcon} label="打印预览" onClick={actions.onPreview ?? actions.onPrint} />
           <BigButton icon={PrinterIcon} label="打印" onClick={actions.onPrint} accent />
         </div>

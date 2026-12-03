@@ -329,6 +329,7 @@ const tr = {
     lineDiagonal: 'Çapraz çizgi',
     serial: 'Seri No',
     image: 'Görsel',
+    table: 'Tablo',
     symbol: 'Sembol',
     upca: 'UPC-A',
     ean8: 'EAN-8',

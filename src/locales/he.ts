@@ -329,6 +329,7 @@ const he = {
     lineDiagonal: 'קו אלכסוני',
     serial: 'מס. סידורי',
     image: 'תמונה',
+    table: 'טבלה',
     symbol: 'סמל',
     upca: 'UPC-A',
     ean8: 'EAN-8',

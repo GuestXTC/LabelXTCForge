@@ -5,11 +5,13 @@ import { ObjectPalette } from "./Palette/ObjectPalette";
 import { PaletteViewToggle } from "./Palette/PaletteViewToggle";
 import { PaletteEditToggle } from "./Palette/PaletteEditToggle";import { LabelCanvas } from "./Canvas/LabelCanvas";
 import { Ribbon } from "./Ribbon";
-import { ToolRail } from "./Palette/ToolRail";
 import { MenuBar } from "./Chrome/MenuBar";
 import { StatusBar } from "./Chrome/StatusBar";
 import { ZoomPill } from "./Chrome/ZoomPill";
 import { DocumentTabs } from "./Documents/DocumentTabs";
+import { TitleBar } from "./Chrome/TitleBar";
+import { WindowResizeHandles } from "./Chrome/WindowResizeHandles";
+import { TextToolbar } from "./Chrome/TextToolbar";
 import { SourceShadowSync } from "./SourceShadowSync";
 import type { LabelCanvasHandle } from "./Canvas/LabelCanvas";
 import { RightSidebar } from "./RightSidebar/RightSidebar";
@@ -206,8 +208,8 @@ export function AppShell() {
   const outputPanel = useOutputPanel(OUTPUT_DEFAULT_H, sourceEditing, () => mainRowRef.current?.getBoundingClientRect().top ?? 0);
   const leftPanel = useCollapsiblePanel("zpl-panel-left");
   const rightPanel = useCollapsiblePanel("zpl-panel-right");
-  // 组件库抽屉：默认收起，只留左侧图标导轨；需要全量条码/收藏时展开。
-  const [libraryOpen, setLibraryOpen] = useState(false);
+  // 组件库面板：默认展开，标题栏右侧的箭头可随时收起，收起后左侧留一条窄条再点开。
+  const [libraryOpen, setLibraryOpen] = useState(true);
   const setSidebarTab = useLabelStore((s) => s.setSidebarTab);
 
   // One menu model for both surfaces: the DOM dropdown in the web header, and the native OS menu on
@@ -477,38 +479,41 @@ export function AppShell() {
         </div>
       )}
 
-      <MenuBar
-        onNew={handleNew}
-        onOpen={handleOpen}
-        onSave={handleSave}
-        onImportZpl={openZplImport}
-        onExportZpl={handleDownload}
-        onImportCsv={openCsvPicker}
-        onConnectData={openConnectWizard}
-        onUndo={() => undo()}
-        onRedo={() => redo()}
-        canUndo={canUndo}
-        canRedo={canRedo}
-        onOutput={openOutput}
-        onPrinterSettings={() => setPrinterSettingsTab("appSettings")}
-        onOutputSettings={() => setPrinterSettingsTab("output")}
-        onAddPage={addPage}
-        onLabelSettings={() => {
-          rightPanel.expand();
-          setSidebarTab("properties");
-        }}
-        showGrid={showGrid}
-        onToggleGrid={() => setCanvasSettings({ showGrid: !showGrid })}
-        snapEnabled={snapEnabled}
-        onToggleSnap={() => setCanvasSettings({ snapEnabled: !snapEnabled })}
-        onToggleLeft={leftPanel.collapsed ? leftPanel.expand : leftPanel.collapse}
-        onToggleRight={rightPanel.collapsed ? rightPanel.expand : rightPanel.collapse}
-        onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
-        onGithub={() => void openExternal(REPO_URL)}
-      />
+      {/* 桌面版：自绘标题栏（图标 + 名称 + 文档标签 + 窗口按钮），标签不再单独占一行。
+          Web 版没有窗口，仍用原来独立的标签条。 */}
+      {isDesktopShell && <TitleBar />}
+      {isDesktopShell && <WindowResizeHandles />}
 
-      {/* 功能区：仿 Office 的分组工具条，桌面版也有（原桌面版无顶部栏）。 */}
+      {/* 功能区：仿 Office 的分组工具条，桌面版也有（原桌面版无顶部栏）。
+          原来的横排菜单收进最左侧的「菜单」下拉，紧挨在新建之前。 */}
       <Ribbon
+        menu={
+          <MenuBar
+            onNew={handleNew}
+            onOpen={handleOpen}
+            onSave={handleSave}
+            onImportZpl={openZplImport}
+            onExportZpl={handleDownload}
+            onImportCsv={openCsvPicker}
+            onConnectData={openConnectWizard}
+            onOutput={openOutput}
+            onPrinterSettings={() => setPrinterSettingsTab("appSettings")}
+            onOutputSettings={() => setPrinterSettingsTab("output")}
+            onAddPage={addPage}
+            onLabelSettings={() => {
+              rightPanel.expand();
+              setSidebarTab("properties");
+            }}
+            showGrid={showGrid}
+            onToggleGrid={() => setCanvasSettings({ showGrid: !showGrid })}
+            snapEnabled={snapEnabled}
+            onToggleSnap={() => setCanvasSettings({ snapEnabled: !snapEnabled })}
+            onToggleLeft={leftPanel.collapsed ? leftPanel.expand : leftPanel.collapse}
+            onToggleRight={rightPanel.collapsed ? rightPanel.expand : rightPanel.collapse}
+            onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
+            onGithub={() => void openExternal(REPO_URL)}
+          />
+        }
         onNew={handleNew}
         onOpen={handleOpen}
         onSave={handleSave}
@@ -516,7 +521,6 @@ export function AppShell() {
         onExport={handleDownload}
         onPrint={openOutput}
         onPreview={openOutput}
-        standaloneHeader={isDesktopShell}
         onUndo={() => undo()}
         onRedo={() => redo()}
         canUndo={canUndo}
@@ -524,32 +528,31 @@ export function AppShell() {
         documentMeta={`${mmToUnit(label.widthMm, unit)} × ${mmToUnit(label.heightMm, unit)} ${unit} · ${label.dpmm} dpmm`}
       />
 
-      {/* 文档标签栏：同时开多份设计，切换/关闭都在这里。 */}
-      <DocumentTabs />
+      {/* 文字格式条：仿 DLabel，紧贴主工具条下面一行，只作用于选中的文字对象。 */}
+      <TextToolbar />
+
+      {/* 文档标签栏：Web 版在此；桌面版已并进上面的自绘标题栏。 */}
+      {!isDesktopShell && <DocumentTabs />}
 
       {/* Main area: 3 columns */}
       <DndContext sensors={sensors} collisionDetection={collisionDetection}>
       <div ref={mainRowRef} className="flex flex-1 min-h-0 overflow-hidden gap-2 px-2 pb-2">
         {leftPanel.collapsed ? (
           <PaneToggle side="left" open={false} title={t.app.expand} onToggle={leftPanel.expand} />
+        ) : libraryOpen ? (
+          <aside className="ui-panel w-[228px] shrink-0 flex flex-col min-h-0">
+            <div className="shrink-0 flex items-center justify-between border-b border-border bg-surface pl-2 pr-1 py-1">
+              <span className="text-[11px] font-medium text-text">组件库</span>
+              <div className="flex items-center">
+                <PaletteEditToggle />
+                <PaletteViewToggle />
+                <PaneToggle side="left" open title="收起组件库" onToggle={() => setLibraryOpen(false)} />
+              </div>
+            </div>
+            <ObjectPalette />
+          </aside>
         ) : (
-          <>
-            <aside className="ui-panel w-[68px] shrink-0 flex flex-col min-h-0">
-              <ToolRail onOpenLibrary={() => setLibraryOpen((v) => !v)} />
-            </aside>
-            {libraryOpen && (
-              <aside className="ui-panel w-[228px] shrink-0 flex flex-col min-h-0">
-                <div className="shrink-0 flex items-center justify-between border-b border-border bg-surface px-2 py-1">
-                  <span className="text-[11px] font-medium text-text">组件库</span>
-                  <div className="flex items-center">
-                    <PaletteEditToggle />
-                    <PaletteViewToggle />
-                  </div>
-                </div>
-                <ObjectPalette />
-              </aside>
-            )}
-          </>
+          <PaneToggle side="left" open={false} title="展开组件库" onToggle={() => setLibraryOpen(true)} />
         )}
 
         <main className="ui-panel relative flex-1 min-h-0 overflow-hidden">

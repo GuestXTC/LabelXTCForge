@@ -329,6 +329,7 @@ const lt = {
     lineDiagonal: 'Įstrižainė linija',
     serial: 'Serijinis nr.',
     image: 'Vaizdas',
+    table: 'Lentelė',
     symbol: 'Simbolis',
     upca: 'UPC-A',
     ean8: 'EAN-8',

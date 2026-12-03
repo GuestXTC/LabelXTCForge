@@ -12,13 +12,20 @@ import {
  * 文档标签栏（密集界面做法）：方形标签 + 顶部 1px 线分隔，选中态靠 2px 强调色下划线
  * 与字重，不靠填充和圆角；× 只在悬停的标签上出现。状态在 documentTabs 模块里。
  * 启动时没有标签，第一次编辑 / 打开 / 保存才出现。
+ *
+ * `inline` 给桌面版自绘标题栏用：标签不单独占一行，而是贴在应用名后面，
+ * 高度由标题栏决定，所以这里去掉外边距和固定高度。
  */
-export function DocumentTabs() {
+export function DocumentTabs({ inline = false }: { inline?: boolean }) {
   const state = useSyncExternalStore(subscribeDocuments, getDocuments, getDocuments);
 
   return (
     <div
-      className="apple-tab-rail flex h-11 shrink-0 items-center gap-1 overflow-x-auto px-2 pt-1"
+      className={
+        inline
+          ? "flex h-full min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1"
+          : "apple-tab-rail flex h-11 shrink-0 items-center gap-1 overflow-x-auto px-2 pt-1"
+      }
       role="tablist"
       aria-label="已打开的文档"
     >
@@ -27,7 +34,9 @@ export function DocumentTabs() {
         return (
           <div
             key={tab.id}
-            className={`group flex h-9 shrink-0 items-center rounded-md border px-3 transition-colors ${
+            className={`group flex shrink-0 items-center rounded-md border transition-colors ${
+              inline ? "h-7 px-2" : "h-9 px-3"
+            } ${
               active
                 ? 'border-border bg-surface shadow-[0_1px_2px_rgba(16,17,20,0.06)]'
                 : 'border-transparent hover:bg-surface/60'
@@ -39,7 +48,9 @@ export function DocumentTabs() {
               aria-selected={active}
               aria-controls="label-canvas"
               onClick={() => switchDocument(tab.id)}
-              className={`flex max-w-[220px] items-center gap-1.5 py-1.5 pr-1 text-[13.5px] ${
+              className={`flex max-w-[220px] items-center gap-1.5 pr-1 text-[13.5px] ${
+                inline ? "py-0" : "py-1.5"
+              } ${
                 active ? 'font-semibold text-text' : 'font-normal text-muted hover:text-text'
               }`}
               title={tab.name}
@@ -67,7 +78,7 @@ export function DocumentTabs() {
         onClick={newDocument}
         title="新建文档"
         aria-label="新建文档"
-        className="ml-2 flex h-6 w-6 shrink-0 items-center justify-center self-center text-muted transition-colors hover:text-accent"
+        className={`${inline ? "ml-1" : "ml-2"} flex h-6 w-6 shrink-0 items-center justify-center self-center text-muted transition-colors hover:text-accent`}
       >
         <PlusIcon className="h-3.5 w-3.5" />
       </button>

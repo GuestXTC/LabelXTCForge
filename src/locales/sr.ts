@@ -329,6 +329,7 @@ const sr = {
     lineDiagonal: 'Дијагонална линија',
     serial: 'Серијски бр.',
     image: 'Слика',
+    table: 'Табела',
     symbol: 'Симбол',
     upca: 'UPC-A',
     ean8: 'EAN-8',

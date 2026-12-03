@@ -329,6 +329,7 @@ const ar = {
     lineDiagonal: 'خط قطري',
     serial: 'رقم تسلسلي',
     image: 'صورة',
+    table: 'جدول',
     symbol: 'رمز',
     upca: 'UPC-A',
     ean8: 'EAN-8',

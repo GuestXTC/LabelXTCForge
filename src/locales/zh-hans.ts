@@ -329,6 +329,7 @@ const zhHans = {
     lineDiagonal: '斜线',
     serial: '序列号',
     image: '图片',
+    table: '表格',
     symbol: '符号',
     upca: 'UPC-A',
     ean8: 'EAN-8',

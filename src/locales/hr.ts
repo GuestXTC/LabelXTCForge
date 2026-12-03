@@ -329,6 +329,7 @@ const hr = {
     lineDiagonal: 'Dijagonalna linija',
     serial: 'Serijski br.',
     image: 'Slika',
+    table: 'Tablica',
     symbol: 'Simbol',
     upca: 'UPC-A',
     ean8: 'EAN-8',

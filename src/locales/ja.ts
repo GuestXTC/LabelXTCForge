@@ -329,6 +329,7 @@ const ja = {
     lineDiagonal: '斜線',
     serial: 'シリアル',
     image: '画像',
+    table: '表',
     symbol: 'シンボル',
     upca: 'UPC-A',
     ean8: 'EAN-8',

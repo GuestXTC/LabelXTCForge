@@ -329,6 +329,7 @@ const it = {
     lineDiagonal: 'Linea diagonale',
     serial: 'Seriale',
     image: 'Immagine',
+    table: 'Tabella',
     symbol: 'Simbolo',
     upca: 'UPC-A',
     ean8: 'EAN-8',

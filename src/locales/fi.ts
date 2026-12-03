@@ -329,6 +329,7 @@ const fi = {
     lineDiagonal: 'Vinoviiva',
     serial: 'Sarjanro',
     image: 'Kuva',
+    table: 'Taulukko',
     symbol: 'Symboli',
     upca: 'UPC-A',
     ean8: 'EAN-8',

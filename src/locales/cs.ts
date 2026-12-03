@@ -329,6 +329,7 @@ const cs = {
     lineDiagonal: 'Šikmá čára',
     serial: 'Sériové číslo',
     image: 'Obrázek',
+    table: 'Tabulka',
     symbol: 'Symbol',
     upca: 'UPC-A',
     ean8: 'EAN-8',

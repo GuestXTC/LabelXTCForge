@@ -329,6 +329,7 @@ const pl = {
     lineDiagonal: 'Linia ukośna',
     serial: 'Seria',
     image: 'Obraz',
+    table: 'Tabela',
     symbol: 'Symbol',
     upca: 'UPC-A',
     ean8: 'EAN-8',

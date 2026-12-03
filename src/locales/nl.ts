@@ -329,6 +329,7 @@ const nl = {
     lineDiagonal: 'Diagonale lijn',
     serial: 'Serienummer',
     image: 'Afbeelding',
+    table: 'Tabel',
     symbol: 'Symbool',
     upca: 'UPC-A',
     ean8: 'EAN-8',

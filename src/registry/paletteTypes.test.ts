@@ -24,6 +24,11 @@ describe('paletteTypes', () => {
     expect(ids).toContain('tlc39');
   });
 
+  it('the shape group ends with 表格 so the six plain shapes come first', () => {
+    const ids = addablesInGroup('shape', en).map((e) => e.id);
+    expect(ids).toEqual(['box', 'box-filled', 'ellipse', 'line', 'line-diagonal', 'image', 'table']);
+  });
+
   it('the GS1 DataMatrix preset follows datamatrix and seeds gs1:true', () => {
     const ids = addablesInGroup('code-2d', en).map((e) => e.id);
     expect(ids[ids.indexOf('datamatrix') + 1]).toBe('datamatrix-gs1');

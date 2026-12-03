@@ -329,6 +329,7 @@ const hu = {
     lineDiagonal: 'Átlós vonal',
     serial: 'Sorszám',
     image: 'Kép',
+    table: 'Táblázat',
     symbol: 'Szimbólum',
     upca: 'UPC-A',
     ean8: 'EAN-8',

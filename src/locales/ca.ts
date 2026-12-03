@@ -327,6 +327,7 @@ const ca = {
     lineDiagonal: 'Línia diagonal',
     serial: 'Número de sèrie',
     image: 'Imatge',
+    table: 'Taula',
     symbol: 'Símbol',
     upca: 'UPC-A',
     ean8: 'EAN-8',

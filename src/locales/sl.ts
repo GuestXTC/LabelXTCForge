@@ -329,6 +329,7 @@ const sl = {
     lineDiagonal: 'Diagonalna črta',
     serial: 'Zaporedna št.',
     image: 'Slika',
+    table: 'Tabela',
     symbol: 'Simbol',
     upca: 'UPC-A',
     ean8: 'EAN-8',

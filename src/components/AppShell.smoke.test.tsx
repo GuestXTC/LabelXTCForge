@@ -6,10 +6,11 @@ import { AppShell } from "./AppShell";
 afterEach(cleanup);
 
 describe("AppShell 冒烟", () => {
-  it("能渲染出菜单栏、工具条、导轨、状态栏", () => {
+  it("能渲染出菜单、工具条、组件库、状态栏", () => {
     const { container } = render(<AppShell />);
-    expect(container.textContent).toContain("文件");
-    expect(container.textContent).toContain("选择工具");
+    expect(container.textContent).toContain("菜单");
+    expect(container.textContent).toContain("新建");
+    expect(container.textContent).toContain("组件库");
     expect(container.textContent).toContain("标签尺寸");
   });
 });

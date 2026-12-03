@@ -329,6 +329,7 @@ const ro = {
     lineDiagonal: 'Linie diagonală',
     serial: 'Serie',
     image: 'Imagine',
+    table: 'Tabel',
     symbol: 'Simbol',
     upca: 'UPC-A',
     ean8: 'EAN-8',

@@ -329,6 +329,7 @@ const zhHant = {
     lineDiagonal: '斜線',
     serial: '序號',
     image: '圖片',
+    table: '表格',
     symbol: '符號',
     upca: 'UPC-A',
     ean8: 'EAN-8',

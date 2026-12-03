@@ -329,6 +329,7 @@ const et = {
     lineDiagonal: 'Diagonaaljoon',
     serial: 'Seerianr',
     image: 'Pilt',
+    table: 'Tabel',
     symbol: 'Sümbol',
     upca: 'UPC-A',
     ean8: 'EAN-8',

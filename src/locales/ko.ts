@@ -329,6 +329,7 @@ const ko = {
     lineDiagonal: '대각선',
     serial: '일련번호',
     image: '이미지',
+    table: '표',
     symbol: '심볼',
     upca: 'UPC-A',
     ean8: 'EAN-8',

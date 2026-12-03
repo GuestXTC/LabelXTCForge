@@ -329,6 +329,7 @@ const sv = {
     lineDiagonal: 'Diagonal linje',
     serial: 'Serienr.',
     image: 'Bild',
+    table: 'Tabell',
     symbol: 'Symbol',
     upca: 'UPC-A',
     ean8: 'EAN-8',

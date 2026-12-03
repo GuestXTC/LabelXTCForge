@@ -329,6 +329,7 @@ const fa = {
     lineDiagonal: 'خط مورب',
     serial: 'شماره سریال',
     image: 'تصویر',
+    table: 'جدول',
     symbol: 'نماد',
     upca: 'UPC-A',
     ean8: 'EAN-8',

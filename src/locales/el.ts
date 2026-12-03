@@ -329,6 +329,7 @@ const el = {
     lineDiagonal: 'Διαγώνια γραμμή',
     serial: 'Σειριακός αρ.',
     image: 'Εικόνα',
+    table: 'Πίνακας',
     symbol: 'Σύμβολο',
     upca: 'UPC-A',
     ean8: 'EAN-8',

@@ -329,6 +329,7 @@ const bg = {
     lineDiagonal: 'Диагонална линия',
     serial: 'Сериен №',
     image: 'Изображение',
+    table: 'Таблица',
     symbol: 'Символ',
     upca: 'UPC-A',
     ean8: 'EAN-8',

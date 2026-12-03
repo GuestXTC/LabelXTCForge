@@ -329,6 +329,7 @@ const lv = {
     lineDiagonal: 'Diagonāla līnija',
     serial: 'Sērijas nr.',
     image: 'Attēls',
+    table: 'Tabula',
     symbol: 'Simbols',
     upca: 'UPC-A',
     ean8: 'EAN-8',

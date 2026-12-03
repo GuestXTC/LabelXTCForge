@@ -329,6 +329,7 @@ const sk = {
     lineDiagonal: 'Šikmá čiara',
     serial: 'Sériové číslo',
     image: 'Obrázok',
+    table: 'Tabuľka',
     symbol: 'Symbol',
     upca: 'UPC-A',
     ean8: 'EAN-8',

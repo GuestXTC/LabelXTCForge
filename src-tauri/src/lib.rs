@@ -85,7 +85,17 @@ pub fn run(_: PgEnvCleared) {  let builder = tauri::Builder::default()
         }
       }
     }))
-    .plugin(tauri_plugin_window_state::Builder::default().build())
+    // 窗口装饰由 tauri.conf 决定（decorations:false，自绘标题栏）。这里必须把
+    // DECORATIONS 从持久化状态里剔掉，否则旧版本存下的 "decorated": true 会在启动时
+    // 把系统标题栏又贴回来，配置里关掉也没用。
+    .plugin(
+      tauri_plugin_window_state::Builder::default()
+        .with_state_flags(
+          tauri_plugin_window_state::StateFlags::all()
+            .difference(tauri_plugin_window_state::StateFlags::DECORATIONS),
+        )
+        .build(),
+    )
     .plugin(tauri_plugin_process::init())
     .plugin(tauri_plugin_opener::init())
     .plugin(tauri_plugin_dialog::init())
