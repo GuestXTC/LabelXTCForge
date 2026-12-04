@@ -46,14 +46,17 @@ describe('isXtcDoc', () => {
 });
 
 describe('xtcDocToZpl', () => {
-  it('毫米坐标按 203dpi 换成点，表格和文字都进 ZPL', () => {
+  it('毫米坐标按 203dpi 换成点，文字进 ZPL，表格单独带出', () => {
     const out = xtcDocToZpl(legacyDoc);
     expect(out.dpmm).toBe(8);
     expect(out.zpl).toContain('^PW400');
     expect(out.zpl).toContain('^LL320');
     expect(out.zpl).toContain('苏州燃耀新材料');
-    expect(out.zpl).toContain('品名');
-    expect(out.zpl).toContain('^GB');
+    // 表格不再摊成 ^GB 线条，而是作为一个表格对象带出
+    expect(out.zpl).not.toContain('^GB');
+    expect(out.tables).toHaveLength(1);
+    expect(out.tables[0]!.props.cells.flat()).toContain('品名');
+    expect(out.tables[0]!.props.merges).toEqual([{ r0: 0, c0: 0, r1: 0, c1: 1 }]);
     expect(out.zpl.endsWith('^XZ')).toBe(true);
   });
 });
@@ -95,7 +98,8 @@ describe('exportXtcDoc', () => {
     expect(out.skipped).toBe(0);
     const reopened = xtcDocToZpl(doc as typeof legacyDoc);
     expect(reopened.zpl).toContain('苏州燃耀新材料');
-    expect(reopened.zpl).toContain('品名');
-    expect(reopened.zpl).toContain('^GB');
+    expect(reopened.zpl).not.toContain('品名');
+    expect(reopened.tables).toHaveLength(1);
+    expect(reopened.tables[0]!.props.cells[0]?.[0]).toBe('品名');
   });
 });

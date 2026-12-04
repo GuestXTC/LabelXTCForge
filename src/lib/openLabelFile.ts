@@ -1,8 +1,10 @@
 import { designFileErrors } from '@zplab/core/lib/designFile';
 import { importZplText, routeSetupCommands } from '@zplab/core/lib/zplImportService';
 import { commitUsedImages } from '@zplab/core/lib/imageUsage';
+import { newId } from '@zplab/core/lib/ids';
+import type { LabelObject } from '@zplab/core/types/Group';
 import { useLabelStore } from '../store/labelStore';
-import { dlabelToZpl, isDlabelDocument } from './dlabelImport';
+import { dlabelToZpl, isDlabelDocument, type DlabelTableObject } from './dlabelImport';
 import { isXtcDoc, xtcDocToZpl } from './xtcDoc';
 
 export type LabelFileKind = 'design' | 'zpl' | 'dlabel' | 'xtc' | 'unknown';
@@ -29,12 +31,32 @@ export function classifyLabelFile(text: string): LabelFileKind {
   return 'unknown';
 }
 
-/** 原始 ZPL 走导入管线，替换当前设计。 */
-function importAsZpl(zpl: string, dpmm: number): void {
+/** 原始 ZPL 走导入管线，替换当前设计。DLabel/旧工程里的表格不写进 ZPL，
+ *  在这里补成原生表格对象，落到第一页。 */
+function importAsZpl(zpl: string, dpmm: number, tables: DlabelTableObject[] = []): void {
   const { applyZplImport } = useLabelStore.getState();
   const imported = importZplText(zpl, dpmm);
   // ZPL 里的 ^MMT/^JUS 之类机器指令交给既有路由逻辑处理，不弹额外询问。
-  const { printerProfile, pages } = routeSetupCommands('keep', imported);
+  const routed = routeSetupCommands('keep', imported);
+  const basePages = routed.pages;
+  const pages = tables.length && basePages.length > 0
+    ? basePages.map((page, i) => (i === 0
+      ? {
+        ...page,
+        objects: [
+          ...page.objects,
+          ...tables.map((t) => ({
+            id: newId(),
+            type: 'table',
+            x: t.x,
+            y: t.y,
+            rotation: 0,
+            props: t.props,
+          } as unknown as LabelObject)),
+        ],
+      }
+      : page))
+    : basePages;
   applyZplImport({
     mode: 'replace',
     imported: {
@@ -43,7 +65,7 @@ function importAsZpl(zpl: string, dpmm: number): void {
       variables: imported.variables,
       batch: imported.batch,
     },
-    profile: printerProfile,
+    profile: routed.printerProfile,
   });
   commitUsedImages(pages, imported.decodedImages);
 }
@@ -63,7 +85,7 @@ export function openLabelFileText(text: string): LabelFileKind {
     // DLabel 的坐标是毫米、按文件里的 printerdpi 换算。用同一个 dpmm 生成和读回，
     // 300dpi 的旧文件才不会被当成 203dpi 而整体缩水。
     const converted = dlabelToZpl(text);
-    importAsZpl(converted.zpl, converted.dpmm);
+    importAsZpl(converted.zpl, converted.dpmm, converted.tables);
     return kind;
   }
   if (kind === 'zpl') {
@@ -75,7 +97,7 @@ export function openLabelFileText(text: string): LabelFileKind {
     // 毫米→点、表格 formDataJson 的语义就只维护一份。
     const doc = JSON.parse(text.replace(/^\uFEFF/, '')) as Parameters<typeof xtcDocToZpl>[0];
     const converted = xtcDocToZpl(doc);
-    importAsZpl(converted.zpl, converted.dpmm);
+    importAsZpl(converted.zpl, converted.dpmm, converted.tables);
     return kind;
   }
   store.setUserError(designFileErrors.parse_error);

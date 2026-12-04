@@ -9,7 +9,7 @@
  *   的毫米→点换算和文本/表格排布，保证「打开旧 .xtc」和「打开同源 .ddl」一致。
  * - `exportXtcDoc`：当前设计 → 旧工程 JSON，让旧应用也能打开我们存的 .xtc。
  */
-import { dlabelToZpl } from './dlabelImport';
+import { dlabelToZpl, type DlabelTableObject } from './dlabelImport';
 
 type P = Record<string, unknown>;
 
@@ -223,11 +223,11 @@ export function isXtcDoc(value: unknown): value is XtcDoc {
   return Array.isArray(d.elements) && !Array.isArray(d.pages) && typeof d.width === 'number' && typeof d.height === 'number';
 }
 
-/** 旧工程 → ZPL + 该用的 dpmm。 */
-export function xtcDocToZpl(doc: XtcDoc): { zpl: string; dpmm: number; skipped: number } {
+/** 旧工程 → ZPL + 该用的 dpmm（表格单独带出，导入时建成原生表格对象）。 */
+export function xtcDocToZpl(doc: XtcDoc): { zpl: string; dpmm: number; skipped: number; tables: DlabelTableObject[] } {
   const xml = xtcDocToDlabelXml(doc);
   const converted = dlabelToZpl(xml);
-  return { zpl: converted.zpl, dpmm: converted.dpmm, skipped: converted.skipped };
+  return { zpl: converted.zpl, dpmm: converted.dpmm, skipped: converted.skipped, tables: converted.tables };
 }
 
 interface DesignObj {

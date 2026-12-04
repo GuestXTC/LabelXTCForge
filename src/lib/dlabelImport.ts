@@ -87,6 +87,27 @@ export function estimateTextWidthDots(content: string, fontHeightDots: number): 
   return Math.round(sum);
 }
 
+/** 表格：不写进 ZPL（否则会变成一堆 ^GB 线条对象），单独交给调用方
+ *  建成一个原生表格对象，位置与尺寸都是 dots。 */
+export interface DlabelTableObject {
+  x: number;
+  y: number;
+  props: {
+    rows: number;
+    cols: number;
+    cellW: number;
+    cellH: number;
+    colWidths: number[];
+    rowHeights: number[];
+    lineWidth: number;
+    outerLineWidth: number;
+    merges: { r0: number; c0: number; r1: number; c1: number }[];
+    cellFontSize: number;
+    align: 'C';
+    cells: string[][];
+  };
+}
+
 export interface DlabelToZplResult {
   zpl: string;
   /** 纸宽/纸高（毫米），用于给导入后的 labelConfig 兜底。 */
@@ -95,6 +116,8 @@ export interface DlabelToZplResult {
   dpmm: number;
   /** 转换时跳过的对象数（图片解码失败之类），调用方可以提示。 */
   skipped: number;
+  /** 表格对象：导入时补成原生表格，而不是散落的线条。 */
+  tables: DlabelTableObject[];
 }
 
 interface DrawObject {
@@ -162,13 +185,6 @@ function tableCells(formDataJson: string, rows: number, cols: number): TableCell
   return grid;
 }
 
-/** 表格格子里允许的行数：按估算宽度除以格宽，最多 4 行，再多的就裁。 */
-function cellBlockLines(content: string, blockWidthDots: number, fontHeightDots: number): number {
-  if (blockWidthDots <= 0) return 1;
-  const width = estimateTextWidthDots(content, fontHeightDots);
-  return Math.max(1, Math.min(4, Math.ceil(width / blockWidthDots)));
-}
-
 /**
  * 把 DLabel XML 转成 ZPL。
  * 内嵌图片（itemtype 6）要靠 canvas 解码，同步路径里做不了，直接跳过后计入
@@ -186,6 +202,7 @@ export function dlabelToZpl(xml: string, opts?: { dpmmFallback?: number }): Dlab
 
   const lines: string[] = ['^XA', `^PW${dots(widthMm)}`, `^LL${dots(heightMm)}`, '^CI28'];
   let skipped = 0;
+  const tables: DlabelTableObject[] = [];
 
   const objects = drawObjects(clean).sort(
     (a, b) => num(a.attrs['zvalue']) - num(b.attrs['zvalue']),
@@ -328,60 +345,49 @@ export function dlabelToZpl(xml: string, opts?: { dpmmFallback?: number }): Dlab
         rowEdges.push((rowEdges[rowEdges.length - 1] ?? 0) + rh);
       }
 
-      // 合并区域内部那条网格线不画，否则合并格会被切成小格。
-      const merged: boolean[][] = Array.from({ length: rows }, () => Array.from({ length: cols }, () => false));
+      // 建一张原生表格对象：网格线由表格渲染/导出自己算，合并格靠 merges 表达。
+      const colWidths = colEdges
+        .slice(1)
+        .map((e, i) => Math.max(2, Math.round((e - (colEdges[i] ?? 0)) * dpmm)));
+      const rowHeights = rowEdges
+        .slice(1)
+        .map((e, i) => Math.max(2, Math.round((e - (rowEdges[i] ?? 0)) * dpmm)));
+      const merges: DlabelTableObject['props']['merges'] = [];
+      const texts: string[][] = [];
       for (let r = 0; r < rows; r += 1) {
+        const rowText: string[] = [];
         for (let c = 0; c < cols; c += 1) {
           const cell = cellAt(r, c);
           if (cell.spanCols > 1 || cell.spanRows > 1) {
-            for (let dr = 0; dr < cell.spanRows && r + dr < rows; dr += 1) {
-              for (let dc = 0; dc < cell.spanCols && c + dc < cols; dc += 1) {
-                const target = merged[r + dr];
-                if ((dr || dc) && target) target[c + dc] = true;
-              }
-            }
+            merges.push({
+              r0: r,
+              c0: c,
+              r1: Math.min(rows - 1, r + cell.spanRows - 1),
+              c1: Math.min(cols - 1, c + cell.spanCols - 1),
+            });
           }
+          rowText.push(cell.text);
         }
+        texts.push(rowText);
       }
-      const isMerged = (r: number, c: number): boolean => merged[r]?.[c] ?? false;
-
-      for (let r = 0; r <= rows; r += 1) {
-        const yy = y + Math.round((rowEdges[r] ?? 0) * dpmm);
-        for (let c = 0; c < cols; c += 1) {
-          if (r > 0 && r < rows && isMerged(r, c) && isMerged(r - 1, c)) continue;
-          const x0 = x + Math.round((colEdges[c] ?? 0) * dpmm);
-          const lenX = Math.round(((colEdges[c + 1] ?? 0) - (colEdges[c] ?? 0)) * dpmm);
-          if (lenX > 0) lines.push(`^FO${x0},${yy}^GB${lenX},${border},${border},B,0^FS`);
-        }
-      }
-      for (let c = 0; c <= cols; c += 1) {
-        const xx = x + Math.round((colEdges[c] ?? 0) * dpmm);
-        for (let r = 0; r < rows; r += 1) {
-          if (c > 0 && c < cols && isMerged(r, c) && isMerged(r, c - 1)) continue;
-          const y0 = y + Math.round((rowEdges[r] ?? 0) * dpmm);
-          const lenY = Math.round(((rowEdges[r + 1] ?? 0) - (rowEdges[r] ?? 0)) * dpmm);
-          if (lenY > 0) lines.push(`^FO${xx},${y0}^GB${border},${lenY},${border},B,0^FS`);
-        }
-      }
-
-      // 每格文字：只画合并区的左上格，按格宽居中。
-      for (let r = 0; r < rows; r += 1) {
-        for (let c = 0; c < cols; c += 1) {
-          if (isMerged(r, c)) continue;
-          const cell = cellAt(r, c);
-          if (!cell.text) continue;
-          const cellX = x + Math.round((colEdges[c] ?? 0) * dpmm);
-          const cellY = y + Math.round((rowEdges[r] ?? 0) * dpmm);
-          const spanW = Math.round(((colEdges[c + cell.spanCols] ?? 0) - (colEdges[c] ?? 0)) * dpmm);
-          const spanH = Math.round(((rowEdges[r + cell.spanRows] ?? 0) - (rowEdges[r] ?? 0)) * dpmm);
-          const textY = cellY + Math.max(0, Math.round((spanH - cellFont) / 2));
-          const innerW = Math.max(1, spanW - border * 2);
-          const linesNeeded = cellBlockLines(cell.text, innerW, cellFont);
-          lines.push(
-            `^FO${cellX + border},${textY}^A0N,${cellFont},0^FB${innerW},${linesNeeded},0,C,0^FD${fdEscape(cell.text)}^FS`,
-          );
-        }
-      }
+      tables.push({
+        x,
+        y,
+        props: {
+          rows,
+          cols,
+          cellW: colWidths[0] ?? 60,
+          cellH: rowHeights[0] ?? 30,
+          colWidths,
+          rowHeights,
+          lineWidth: border,
+          outerLineWidth: border,
+          merges,
+          cellFontSize: cellFont,
+          align: 'C',
+          cells: texts,
+        },
+      });
       continue;
     }
 
@@ -396,5 +402,5 @@ export function dlabelToZpl(xml: string, opts?: { dpmmFallback?: number }): Dlab
   }
 
   lines.push('^XZ');
-  return { zpl: lines.join('\n'), widthMm, heightMm, dpmm, skipped };
+  return { zpl: lines.join('\n'), widthMm, heightMm, dpmm, skipped, tables };
 }

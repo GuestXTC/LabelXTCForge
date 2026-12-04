@@ -85,7 +85,7 @@ describe('dlabelToZpl', () => {
     expect(zpl).toContain('^FO26,140^GB744,16,16,B,0^FS');
   });
 
-  it('draws a table grid and its cell text', () => {
+  it('turns a table into a native table object instead of loose lines', () => {
     const formData = JSON.stringify([
       { datas: [{ textList: [{ text: '型号' }], crossColumns: 1, crossRows: 1, itemScaleWidth: 40, itemScaleHeight: 8 }] },
       { datas: [{ textList: [{ text: 'YY-5006' }], crossColumns: 1, crossRows: 1, itemScaleWidth: 40, itemScaleHeight: 8 }] },
@@ -94,12 +94,34 @@ describe('dlabelToZpl', () => {
       'w="100" h="70" printerdpi="203"',
       `   <drawobj l="5" t="5" w="40" h="16" itemtype="12" row="2" column="1" tablelinewidth="0.3" formDataJson="${formData}"/>`,
     );
-    const zpl = dlabelToZpl(xml).zpl;
-    expect(zpl).toContain('^FD型号^FS');
-    expect(zpl).toContain('^FDYY-5006^FS');
-    // 2 行 1 列：3 条横线 + 每行 2 条竖线 = 7 段
-    const boxes = zpl.split('^GB').length - 1;
-    expect(boxes).toBe(7);
+    const converted = dlabelToZpl(xml);
+    // 表格不再写进 ZPL：否则会被解析成一堆线条 / 文本对象。
+    expect(converted.zpl).not.toContain('^GB');
+    expect(converted.zpl).not.toContain('^FD型号');
+    expect(converted.tables).toHaveLength(1);
+    const table = converted.tables[0]!;
+    expect(table.x).toBe(40);
+    expect(table.y).toBe(40);
+    expect(table.props.rows).toBe(2);
+    expect(table.props.cols).toBe(1);
+    expect(table.props.cells).toEqual([['型号'], ['YY-5006']]);
+    // 40mm 宽 / 1 列 → 320 点，16mm 高 / 2 行 → 每行 64 点
+    expect(table.props.colWidths).toEqual([320]);
+    expect(table.props.rowHeights).toEqual([64, 64]);
+  });
+
+  it('keeps merged cells as merges on the table object', () => {
+    const formData = JSON.stringify([
+      { datas: [{ textList: [{ text: '' }], crossColumns: 2, crossRows: 1, itemScaleWidth: 40, itemScaleHeight: 8 }] },
+      { datas: [{ textList: [{ text: 'a' }], crossColumns: 1, crossRows: 1, itemScaleWidth: 20, itemScaleHeight: 8 }, { textList: [{ text: 'b' }], crossColumns: 1, crossRows: 1, itemScaleWidth: 20, itemScaleHeight: 8 }] },
+    ]).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const xml = wrap(
+      'w="100" h="70" printerdpi="203"',
+      `   <drawobj l="5" t="5" w="40" h="16" itemtype="12" row="2" column="2" tablelinewidth="0.3" formDataJson="${formData}"/>`,
+    );
+    const table = dlabelToZpl(xml).tables[0]!;
+    expect(table.props.cols).toBe(2);
+    expect(table.props.merges).toEqual([{ r0: 0, c0: 0, r1: 0, c1: 1 }]);
   });
 
   it('encodes a QR field with a magnification fit to the box', () => {
