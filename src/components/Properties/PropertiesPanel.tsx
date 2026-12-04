@@ -38,6 +38,7 @@ import {
   parseSystemFontValue,
   systemFontValue,
   curatedSystemFonts,
+  fontDisplayName,
 } from "../../lib/systemFontPick";
 import type { SystemFont } from "../../lib/systemFonts";
 import { AlignToolbar } from "./AlignToolbar";
@@ -596,7 +597,7 @@ function LabelConfigPanel({
             label: '常用字体',
             options: sysFonts.map((f) => ({
               value: systemFontValue(f),
-              label: f.family,
+              label: fontDisplayName(f),
             })),
           },
         ]

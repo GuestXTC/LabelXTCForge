@@ -9,6 +9,8 @@ export interface SystemFont {
   bytes: number;
   restricted: boolean;
   variable: boolean;
+  /** 随安装包分发（resources/fonts），不是本机系统字体。 */
+  bundled?: boolean;
 }
 
 export async function listSystemFonts(): Promise<SystemFont[]> {

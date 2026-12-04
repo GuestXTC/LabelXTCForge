@@ -18,6 +18,7 @@ import {
   parseSystemFontValue,
   systemFontValue,
   curatedSystemFonts,
+  fontDisplayName,
 } from "../../lib/systemFontPick";
 import type { SystemFont } from "../../lib/systemFonts";
 import { resolveTextMode } from "@zplab/core/registry/text";
@@ -84,7 +85,7 @@ export function TextToolbar() {
         ? [
             {
               label: "常用字体",
-              options: sysFonts.map((f) => ({ value: systemFontValue(f), label: f.family })),
+              options: sysFonts.map((f) => ({ value: systemFontValue(f), label: fontDisplayName(f) })),
             },
           ]
         : [],

@@ -39,6 +39,7 @@
     "active": true,
     "targets": ["nsis", "app", "dmg", "appimage", "deb", "rpm"],
     "externalBin": ["binaries/zplab-mcp"],
+    "resources": ["resources/fonts/*"],
     "fileAssociations": [
       {
         "ext": ["prn"],

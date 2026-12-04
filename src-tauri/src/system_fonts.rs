@@ -44,18 +44,35 @@ pub struct SystemFont {
   pub bytes: u64,
   pub restricted: bool,
   pub variable: bool,
+  /// 随安装包分发的内置字体（`resources/fonts`），不是本机系统字体。
+  pub bundled: bool,
 }
 
 #[tauri::command]
 pub async fn list_system_fonts(
+  app: tauri::AppHandle,
   state: tauri::State<'_, SystemFonts>,
 ) -> Result<Vec<SystemFont>, String> {
   if let Some(fonts) = state.listed()? {
     return Ok(fonts);
   }
-  let fonts = blocking(scan).await?;
+  let bundled = bundled_font_dir(&app);
+  let fonts = blocking(move || scan(bundled)).await?;
   state.keep(fonts.clone())?;
   Ok(fonts)
+}
+
+/// 内置字体目录：打包后是资源目录下的 `fonts/`，开发时退回源码树。
+fn bundled_font_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
+  use tauri::Manager;
+  if let Ok(dir) = app.path().resource_dir() {
+    let dir = dir.join("fonts");
+    if dir.is_dir() {
+      return Some(dir);
+    }
+  }
+  let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/fonts");
+  dev.is_dir().then_some(dev)
 }
 
 #[tauri::command]
@@ -210,9 +227,13 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
   }
 }
 
-fn scan() -> Vec<SystemFont> {
+fn scan(bundled_dir: Option<PathBuf>) -> Vec<SystemFont> {
   let mut files = Vec::new();
   for dir in font_dirs() {
+    walk(&dir, &mut files);
+  }
+  let bundled_root = bundled_dir.clone();
+  if let Some(dir) = bundled_dir {
     walk(&dir, &mut files);
   }
   let mut out = Vec::new();
@@ -229,6 +250,9 @@ fn scan() -> Vec<SystemFont> {
     let Some(face) = read_face(&mut file) else {
       continue;
     };
+    let bundled = bundled_root
+      .as_deref()
+      .is_some_and(|root| path.starts_with(root));
     out.push(SystemFont {
       family: face.family,
       style: face.style,
@@ -240,6 +264,7 @@ fn scan() -> Vec<SystemFont> {
       bytes: meta.len(),
       restricted: face.restricted,
       variable: face.variable,
+      bundled,
     });
   }
   out.sort_by(|a, b| a.family.cmp(&b.family).then(a.style.cmp(&b.style)));
@@ -385,6 +410,7 @@ mod tests {
       bytes: 1,
       restricted,
       variable: false,
+      bundled: false,
     }
   }
 

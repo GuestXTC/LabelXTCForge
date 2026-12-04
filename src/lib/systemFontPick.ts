@@ -20,11 +20,40 @@ export async function usableSystemFonts(): Promise<SystemFont[]> {
 }
 
 /**
- * 下拉里只放这五种常用字体，不再枚举整台机器的字体。
- * 每项按「字体文件名 → 字族名 + Regular」两档匹配，装了才出现；
- * 顺序固定为：微软雅黑、黑体、宋体、Arial、Consolas。
+ * 下拉里只放随安装包分发的内置字体（`src-tauri/resources/fonts`），
+ * 全部是 OFL 授权、可随软件分发的开源字体，按字族 + 字重固定排序。
+ * 没找到内置字体时（开发环境缺资源）退回本机常见五种系统字体兜底。
  */
-const CURATED_FONTS: readonly { family: string; file: string }[] = [
+const CURATED_BUNDLED: readonly { file: string; label: string }[] = [
+  { file: 'NotoSansSC-Thin.ttf', label: '思源黑体 Thin' },
+  { file: 'NotoSansSC-Light.ttf', label: '思源黑体 Light' },
+  { file: 'NotoSansSC-DemiLight.ttf', label: '思源黑体 DemiLight' },
+  { file: 'NotoSansSC-Regular.ttf', label: '思源黑体 Regular' },
+  { file: 'NotoSansSC-Medium.ttf', label: '思源黑体 Medium' },
+  { file: 'NotoSansSC-Bold.ttf', label: '思源黑体 Bold' },
+  { file: 'NotoSansSC-Black.ttf', label: '思源黑体 Black' },
+  { file: 'NotoSerifSC-Regular.ttf', label: '思源宋体 Regular' },
+  { file: 'NotoSerifSC-Medium.ttf', label: '思源宋体 Medium' },
+  { file: 'NotoSerifSC-SemiBold.ttf', label: '思源宋体 SemiBold' },
+  { file: 'NotoSerifSC-Bold.ttf', label: '思源宋体 Bold' },
+  { file: 'GlowSansSC-Normal-Light.ttf', label: '未来荧黑 Light' },
+  { file: 'GlowSansSC-Normal-Regular.ttf', label: '未来荧黑 Regular' },
+  { file: 'GlowSansSC-Normal-Medium.ttf', label: '未来荧黑 Medium' },
+  { file: 'GlowSansSC-Normal-Bold.ttf', label: '未来荧黑 Bold' },
+  { file: 'SmileySans-Oblique.ttf', label: '得意黑' },
+  { file: 'LXGWWenKai-Regular.ttf', label: '霞鹜文楷' },
+  { file: 'SarasaMonoSC-Regular.ttf', label: '更纱黑体 Mono' },
+  { file: 'SarasaMonoSC-Bold.ttf', label: '更纱黑体 Mono Bold' },
+];
+
+const LABELS_BY_FILE = new Map(CURATED_BUNDLED.map((c) => [c.file.toLowerCase(), c.label]));
+
+/** 下拉展示名：内置字体用中文名，其它（兜底系统字体）用字族名。 */
+export function fontDisplayName(f: SystemFont): string {
+  return LABELS_BY_FILE.get(f.file_name.toLowerCase()) ?? f.family;
+}
+
+const FALLBACK_SYSTEM: readonly { family: string; file: string }[] = [
   { family: 'Microsoft YaHei', file: 'msyh.ttc' },
   { family: 'SimHei', file: 'simhei.ttf' },
   { family: 'SimSun', file: 'simsun.ttc' },
@@ -34,8 +63,19 @@ const CURATED_FONTS: readonly { family: string; file: string }[] = [
 
 export async function curatedSystemFonts(): Promise<SystemFont[]> {
   const all = await usableSystemFonts();
+  const bundled = all.filter((f) => f.bundled);
+  if (bundled.length > 0) {
+    const byFile = new Map(bundled.map((f) => [f.file_name.toLowerCase(), f]));
+    const ordered = CURATED_BUNDLED.flatMap((c) => {
+      const hit = byFile.get(c.file.toLowerCase());
+      return hit ? [hit] : [];
+    });
+    // 内置目录里多出来的（将来新加的字面）排在后面，不丢。
+    const extra = bundled.filter((f) => !LABELS_BY_FILE.has(f.file_name.toLowerCase()));
+    return [...ordered, ...extra];
+  }
   const out: SystemFont[] = [];
-  for (const want of CURATED_FONTS) {
+  for (const want of FALLBACK_SYSTEM) {
     const byFile = all.find((f) => f.file_name.toLowerCase() === want.file.toLowerCase());
     if (byFile) {
       out.push(byFile);
