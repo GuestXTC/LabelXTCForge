@@ -113,6 +113,29 @@ pnpm exec vitest run
 
 `docker/` 下有现成的 compose 配置，也可直接把 `dist/` 静态托管。Web 版没有本地打印通道，导出走文件。
 
+## ZPL 命令覆盖
+
+<!-- coverage:start (generated from packages/core/src/catalog/commands.json by scripts/gen-coverage.mjs; run `pnpm coverage:gen`) -->
+132 of the 225 ZPL II commands are modelled in the browser. 15 more work with a connected printer on desktop and server. 2 more are planned for every build. 55 need a connected printer and are planned for desktop and server. See per-command coverage: [docs/zpl-coverage.md](docs/zpl-coverage.md).
+
+| Area | Modelled |
+|---|---|
+| Layout & flow | 15 / 15 |
+| Templates & variables | 3 / 3 |
+| Barcodes | 29 / 29 |
+| Fields | 16 / 17 |
+| Serialisation | 2 / 2 |
+| Encoding & language | 3 / 3 |
+| Clock & time | 4 / 4 |
+| Identity & access | 2 / 2 |
+| Graphics | 10 / 14 |
+| Media & feed | 9 / 9 |
+| Text & fonts | 14 / 15 |
+| Print quality | 10 / 18 |
+| Configuration & persistence | 4 / 5 |
+| Hardware / Host comm / RFID / Network | 11 / 89 |
+<!-- coverage:end -->
+
 ## 版权与署名
 
 本仓库是 **二次开发版**，请把下面的关系说清楚，避免把改动算到原作者头上：
