@@ -75,10 +75,6 @@ export function TextToolbar() {
     void curatedSystemFonts().then(setSysFonts);
   }, []);
 
-  const fontGroups = useMemo(
-    () => fontSelectGroups(label, t, t.registry.text.useLabelDefault),
-    [label, t],
-  );
   const sysGroup = useMemo(
     () =>
       sysFonts.length > 0
@@ -103,6 +99,10 @@ export function TextToolbar() {
     return name ? `file:${name}` : "";
   });
   const fontValue = common(fontValues) ?? "";
+  const fontGroups = useMemo(
+    () => fontSelectGroups(label, t, t.registry.text.useLabelDefault, undefined, fontValue),
+    [label, t, fontValue],
+  );
   const fileGroup =
     fontValue.startsWith("file:")
       ? [{ options: [{ value: fontValue, label: fontValue.slice(5) }] }]

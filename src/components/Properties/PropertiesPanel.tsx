@@ -539,6 +539,7 @@ function LabelConfigPanel({
     // Built-ins keep imported ZPL and legacy labels editable, but their substitute
     // face is not what the label was designed with, so they are marked as compat.
     `${t.registry.text.fontGroupBuiltin}（兼容旧标签）`,
+    label.defaultFontId,
   );
 
   // One selection that restyles every text on every page: the panel shows the
@@ -613,6 +614,14 @@ function LabelConfigPanel({
     unifiedKey.startsWith('file:') && !sysMatch
       ? [{ options: [{ value: unifiedValue, label: unifiedKey.slice(5) }] }]
       : [];
+  // 内置位图字体平时不列；当前值本来就是某个内置 id 时才把那一项放回来。
+  const fontGroupsUnified = fontSelectGroups(
+    label,
+    t,
+    t.label.defaultFontIdNone,
+    `${t.registry.text.fontGroupBuiltin}（兼容旧标签）`,
+    unifiedKey.startsWith('id:') ? unifiedKey.slice(3) : '',
+  );
   const applyFontEverywhere = (v: string) => {
     if (v.startsWith(SYSTEM_FONT_PREFIX)) {
       const font = parseSystemFontValue(v, sysFonts);
@@ -762,7 +771,7 @@ function LabelConfigPanel({
           <Select
             aria-label="统一修改所有文字字体"
             value={unifiedValue}
-            groups={[...fontGroups, ...sysGroup, ...fileGroup]}
+            groups={[...fontGroupsUnified, ...sysGroup, ...fileGroup]}
             disabled={locked}
             onChange={applyFontEverywhere}
           />

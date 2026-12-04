@@ -33,21 +33,22 @@ const uploadName = (o: FontIdOption): string | undefined => o.path || o.previewF
  * and label-default-font pickers. Every row carries the font id as its badge
  * (the value that goes into `^A`).
  *
- * Uploads come first and built-ins last on purpose: a built-in id paints a
- * substitute face on the canvas and lets the machine's own ROM font print it,
- * so picking one is how a design silently stops looking like the chosen font.
- * They stay selectable (imported ZPL and old labels reference them) but sit in
- * a compatibility section rather than the everyday list.
+ * 打印机内置的位图字体（^A0…^AH，A–H 里除 0 都是固定点阵字、E/H 是 OCR）
+ * 不再出现在列表里：它们只是让机器用 ROM 字模替代所选字体，选错了标签就是
+ * 悄悄变成了另一种样子。只有当当前值本来就是某个内置 id（旧标签、导入的
+ * ZPL）时，才把这一项单独放回来，保证下拉能显示文字、不会被改掉。
  */
 export function fontSelectGroups(
   label: Pick<LabelConfig, 'customFonts'>,
   t: Translations,
   defaultLabel: string,
   compatLabel?: string,
+  currentValue?: string,
 ): SelectGroup<string>[] {
   const opts = getAvailableFontIds(label);
-  const builtins = opts
-    .filter((o) => o.builtin)
+  const builtinAll = opts.filter((o) => o.builtin);
+  const builtins = builtinAll
+    .filter((o) => currentValue !== undefined && o.id === currentValue)
     .map((o) => ({ value: o.id, label: uploadName(o) ?? builtinFontName(o.id, t), badge: o.id }));
   const customs = opts
     .filter((o) => !o.builtin)

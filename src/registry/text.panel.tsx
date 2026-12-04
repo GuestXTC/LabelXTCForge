@@ -41,7 +41,7 @@ export const textPanel: ObjectTypeUi<TextProps> = {
       reverseTextHasOwnBacking(currentObjects(s), obj.id, currentPageLabel(s)),
     );
 
-    const fontGroups = fontSelectGroups(label, t, t.registry.text.useLabelDefault);
+    const fontGroups = fontSelectGroups(label, t, t.registry.text.useLabelDefault, undefined, p.fontId);
     // 本机（Windows）已安装字体：选中即把字节送进字体缓存，画布与 PDF 立刻用它渲染。
     const [sysFonts, setSysFonts] = useState<SystemFont[]>([]);
     useEffect(() => {
