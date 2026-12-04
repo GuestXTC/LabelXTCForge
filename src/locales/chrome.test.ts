@@ -32,8 +32,8 @@ describe("chrome strings", () => {
   });
 
   it("falls back to English for a language the chrome does not ship", () => {
-    expect(isChromeLocale("fr")).toBe(false);
-    expect(chromeStringsFor("fr")).toBe(chromeStringsFor("en"));
+    expect(isChromeLocale("it")).toBe(false);
+    expect(chromeStringsFor("it")).toBe(chromeStringsFor("en"));
   });
 
   it("offers the settings picker only fully translated languages", () => {

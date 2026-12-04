@@ -73,10 +73,16 @@ export function isLocaleCode(value: string): value is LocaleCode {
 
 const cache = new Map<LocaleCode, Translations>([['en', en]]);
 
-/** Load (and cache) a locale's translations. */
+/** Load (and cache) a locale's translations. A code with no upstream
+ *  dictionary (this fork's chrome-only languages such as `ru`/`hi`) paints the
+ *  panels in English instead of failing the switch. */
 export async function loadLocale(code: LocaleCode): Promise<Translations> {
   const hit = cache.get(code);
   if (hit) return hit;
+  if (!Object.hasOwn(loaders, code)) {
+    cache.set(code, en);
+    return en;
+  }
   const mod = await loaders[code]();
   cache.set(code, mod.default);
   return mod.default;

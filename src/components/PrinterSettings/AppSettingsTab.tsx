@@ -70,7 +70,7 @@ export function AppSettingsTab() {
               onChange={setLocale}
               aria-label={loc.language}
               groups={[{
-                options: chromeLocaleOptions().map((o) => ({ value: o.value as LocaleCode, label: o.label })),
+                options: chromeLocaleOptions().map((o) => ({ value: o.value as unknown as LocaleCode, label: o.label })),
               }]}
             />
           </div>

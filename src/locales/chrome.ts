@@ -10,7 +10,8 @@
  * Only languages listed in `CHROME_LOCALES` are offered in settings, so a
  * picked language never falls back to English halfway through the window.
  */
-import type { LocaleCode } from './index';
+import { de, es, fr, pt, tr } from './chromeWorld';
+import { ar, bn, hi, ru, vi } from './chromeWorld2';
 
 export interface ChromeStrings {
   // menu dropdown
@@ -591,17 +592,44 @@ const ko: ChromeStrings = {
   compatOldFmt: '{group}(이전 라벨 호환)',
 };
 
-const dictionaries: Partial<Record<LocaleCode, ChromeStrings>> & { en: ChromeStrings } = {
+const dictionaries: Record<string, ChromeStrings> & { en: ChromeStrings } = {
   en,
   'zh-hans': zhHans,
   'zh-hant': zhHant,
   ja,
   ko,
+  es,
+  fr,
+  de,
+  pt,
+  tr,
+  ar,
+  ru,
+  hi,
+  bn,
+  vi,
 };
 
-/** Languages the settings picker offers: every one of them is translated for
- *  both the panels (upstream locales) and this chrome dictionary. */
-export const CHROME_LOCALES = ['zh-hans', 'zh-hant', 'en', 'ja', 'ko'] as const;
+/** Languages the settings picker offers. Content panels come from the upstream
+ *  locale dictionaries; ru/hi/bn/vi have no upstream dictionary yet, so their
+ *  panels fall back to English while the chrome is translated. */
+export const CHROME_LOCALES = [
+  'zh-hans',
+  'zh-hant',
+  'en',
+  'ja',
+  'ko',
+  'es',
+  'fr',
+  'de',
+  'pt',
+  'tr',
+  'ar',
+  'ru',
+  'hi',
+  'bn',
+  'vi',
+] as const;
 export type ChromeLocale = (typeof CHROME_LOCALES)[number];
 
 export function isChromeLocale(value: string): value is ChromeLocale {
@@ -616,6 +644,16 @@ export function chromeLocaleOptions(): { value: ChromeLocale; label: string }[] 
     { value: 'en', label: 'English' },
     { value: 'ja', label: '日本語' },
     { value: 'ko', label: '한국어' },
+    { value: 'es', label: 'Español' },
+    { value: 'fr', label: 'Français' },
+    { value: 'de', label: 'Deutsch' },
+    { value: 'pt', label: 'Português' },
+    { value: 'tr', label: 'Türkçe' },
+    { value: 'ar', label: 'العربية' },
+    { value: 'ru', label: 'Русский' },
+    { value: 'hi', label: 'हिन्दी' },
+    { value: 'bn', label: 'বাংলা' },
+    { value: 'vi', label: 'Tiếng Việt' },
   ];
 }
 
