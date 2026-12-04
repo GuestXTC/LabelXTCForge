@@ -8,6 +8,7 @@ import {
   TableCellsIcon,
   PrinterIcon,
   EyeIcon,
+  ArrowPathIcon,
 } from "@heroicons/react/24/outline";
 import { TableDialog } from "./Table/TableDialog";
 import type { TableProps } from "@zplab/core/registry/table";
@@ -106,6 +107,74 @@ function QuickProps() {
   );
 }
 
+/** 右上角的版本号（原来打印按钮的位置）：平时只显示版本，点一下手动查更新；
+ *  查到新版本就地变成「有新版本 vX」的高亮按钮，点它直接下载安装并重启。 */
+function VersionBadge() {
+  const appUpdate = useLabelStore((s) => s.appUpdate);
+  const checkForAppUpdate = useLabelStore((s) => s.checkForAppUpdate);
+  const installAppUpdate = useLabelStore((s) => s.installAppUpdate);
+  const relaunchApp = useLabelStore((s) => s.relaunchApp);
+
+  const base = `flex h-[52px] flex-col items-center justify-center gap-1 rounded px-2 transition-colors ${
+    appUpdate.phase === "available" || appUpdate.phase === "installed"
+      ? "text-accent hover:bg-accent-dim"
+      : "text-muted hover:bg-surface-2 hover:text-text"
+  }`;
+
+  const label =
+    appUpdate.phase === "checking"
+      ? "检查中…"
+      : appUpdate.phase === "installing"
+        ? "更新中…"
+        : appUpdate.phase === "installed"
+          ? "重启生效"
+          : appUpdate.phase === "available"
+            ? `新版本 ${appUpdate.version}`
+            : appUpdate.phase === "error"
+              ? "检查失败"
+              : appUpdate.phase === "upToDate"
+                ? "已是最新"
+                : `v${__APP_VERSION__}`;
+
+  const hint =
+    appUpdate.phase === "available"
+      ? `发现新版本 ${appUpdate.version}，点击立即更新`
+      : appUpdate.phase === "installed"
+        ? "更新已下载，点击重启完成安装"
+        : appUpdate.phase === "error"
+          ? `检查更新失败：${appUpdate.message}（点击重试）`
+          : appUpdate.phase === "checking"
+            ? "正在检查更新"
+            : "点击检查更新";
+
+  const busy =
+    appUpdate.phase === "checking" || appUpdate.phase === "installing";
+  const hasUpdate = appUpdate.phase === "available" || appUpdate.phase === "installed";
+
+  return (
+    <button
+      type="button"
+      title={hint}
+      aria-label={hint}
+      disabled={busy}
+      onClick={() => {
+        if (appUpdate.phase === "available") void installAppUpdate();
+        else if (appUpdate.phase === "installed") void relaunchApp();
+        else void checkForAppUpdate(true);
+      }}
+      className={`${base} disabled:cursor-progress`}
+    >
+      <span className="relative flex h-[22px] w-[22px] items-center justify-center">
+        <ArrowPathIcon className={`h-[20px] w-[20px] ${busy ? "animate-spin" : ""}`} />
+        {hasUpdate && (
+          <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-accent ring-2 ring-surface" />
+        )}
+      </span>
+      <span className="whitespace-nowrap font-mono text-[11px] leading-none">{label}</span>
+    </button>
+  );
+}
+
 /** 顶部图标工具条（仿驰腾）：左侧大图标动作，中段撤销/表格，右侧快捷属性与打印。 */
 export function Ribbon(actions: RibbonActions) {
   const [tableDialog, setTableDialog] = useState<{ targetId?: string; initial?: TableProps } | null>(null);
@@ -127,6 +196,7 @@ export function Ribbon(actions: RibbonActions) {
         <BigButton icon={DocumentPlusIcon} label="新建" onClick={actions.onNew} />
         <BigButton icon={FolderOpenIcon} label="打开" onClick={actions.onOpen} />
         <BigButton icon={ArrowDownTrayIcon} label="保存" onClick={actions.onSave} />
+        <BigButton icon={PrinterIcon} label="打印" onClick={actions.onPrint} accent />
         <Sep />
         <BigButton icon={ArrowUturnLeftIcon} label="撤销" onClick={actions.onUndo} disabled={!actions.canUndo} />
         <BigButton icon={ArrowUturnRightIcon} label="重做" onClick={actions.onRedo} disabled={!actions.canRedo} />
@@ -147,7 +217,7 @@ export function Ribbon(actions: RibbonActions) {
             <span className="mr-2 font-mono text-[11px] text-muted">{actions.documentMeta}</span>
           )}
           <BigButton icon={EyeIcon} label="打印预览" onClick={actions.onPreview ?? actions.onPrint} />
-          <BigButton icon={PrinterIcon} label="打印" onClick={actions.onPrint} accent />
+          <VersionBadge />
         </div>
       </div>
 

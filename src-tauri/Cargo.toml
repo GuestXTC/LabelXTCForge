@@ -1,6 +1,6 @@
 [package]
 name = "zplab"
-version = "0.9.101"
+version = "0.9.102"
 description = "ZPLab desktop shell"
 authors = ["u8array"]
 license = "MIT"
@@ -106,4 +106,5 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
 
