@@ -89,7 +89,9 @@ pub(crate) fn save_payload(zpl: &str) -> Option<PathBuf> {
 }
 
 fn rotate(file: &Path) {
-  let big = std::fs::metadata(file).map(|m| m.len() > MAX_LOG_BYTES).unwrap_or(false);
+  let big = std::fs::metadata(file)
+    .map(|m| m.len() > MAX_LOG_BYTES)
+    .unwrap_or(false);
   if !big {
     return;
   }
@@ -101,8 +103,14 @@ fn rotate(file: &Path) {
 pub(crate) fn append(entry: &PrintLogEntry) {
   let Some(file) = log_file() else { return };
   rotate(&file);
-  let Ok(line) = serde_json::to_string(entry) else { return };
-  let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&file) else {
+  let Ok(line) = serde_json::to_string(entry) else {
+    return;
+  };
+  let Ok(mut f) = std::fs::OpenOptions::new()
+    .create(true)
+    .append(true)
+    .open(&file)
+  else {
     return;
   };
   let _ = writeln!(f, "{line}");

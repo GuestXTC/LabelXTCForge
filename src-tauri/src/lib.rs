@@ -18,7 +18,8 @@ pub use db::{clear_inherited_pg_env, PgEnvCleared};
 
 use tauri::Manager;
 
-pub fn run(_: PgEnvCleared) {  let builder = tauri::Builder::default()
+pub fn run(_: PgEnvCleared) {
+  let builder = tauri::Builder::default()
     .manage(mcp::McpState::default())
     .manage(system_fonts::SystemFonts::default())
     .manage(transport::QueryStops::default())

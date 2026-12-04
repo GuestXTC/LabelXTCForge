@@ -11,67 +11,67 @@ const DESIGN_EXTS: [&str; 5] = ["prn", "zpl", "json", "ddl", "xtc"];
 /// 从命令行参数里挑出第一个存在且扩展名是设计文件的路径。
 /// 跳过开关式参数（以 `-` 开头），exe 自身（.exe）自然不会被匹配。
 pub fn design_path_from_args<S: AsRef<str>>(args: &[S]) -> Option<String> {
-    args.iter()
-        .map(|a| a.as_ref())
-        .filter(|a| !a.starts_with('-'))
-        .find(|a| {
-            let path = Path::new(a);
-            let ext = path
-                .extension()
-                .map(|e| e.to_string_lossy().to_lowercase())
-                .unwrap_or_default();
-            DESIGN_EXTS.contains(&ext.as_str()) && path.is_file()
-        })
-        .map(|a| a.to_string())
+  args
+    .iter()
+    .map(|a| a.as_ref())
+    .filter(|a| !a.starts_with('-'))
+    .find(|a| {
+      let path = Path::new(a);
+      let ext = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+      DESIGN_EXTS.contains(&ext.as_str()) && path.is_file()
+    })
+    .map(|a| a.to_string())
 }
 
 /// 启动时（双击 / 命令行带文件）要打开的设计文件；没有则返回 null。
 #[tauri::command]
 pub fn open_design_arg() -> Option<String> {
-    let args: Vec<String> = std::env::args().collect();
-    design_path_from_args(&args)
+  let args: Vec<String> = std::env::args().collect();
+  design_path_from_args(&args)
 }
 
 /// 读取设计文件原文。前端拿到路径后用这个命令读，无需 fs 作用域授权。
 #[tauri::command]
 pub fn read_design_file(path: String) -> Result<String, String> {
-    std::fs::read_to_string(&path).map_err(|e| e.to_string())
+  std::fs::read_to_string(&path).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+  use super::*;
 
-    #[test]
-    fn picks_a_design_extension_and_ignores_the_exe_and_flags() {
-        let dir = std::env::temp_dir();
-        let file = dir.join("zplab_os_open_probe.zpl");
-        std::fs::write(&file, "{}").unwrap();
-        let path = file.to_string_lossy().to_string();
-        let args = vec![
-            "C:\\Program Files\\ZPLab\\ZPLab.exe".to_string(),
-            "--flag".to_string(),
-            path.clone(),
-        ];
-        assert_eq!(design_path_from_args(&args), Some(path));
-        std::fs::remove_file(&file).ok();
-    }
+  #[test]
+  fn picks_a_design_extension_and_ignores_the_exe_and_flags() {
+    let dir = std::env::temp_dir();
+    let file = dir.join("zplab_os_open_probe.zpl");
+    std::fs::write(&file, "{}").unwrap();
+    let path = file.to_string_lossy().to_string();
+    let args = vec![
+      "C:\\Program Files\\ZPLab\\ZPLab.exe".to_string(),
+      "--flag".to_string(),
+      path.clone(),
+    ];
+    assert_eq!(design_path_from_args(&args), Some(path));
+    std::fs::remove_file(&file).ok();
+  }
 
-    #[test]
-    fn returns_none_without_a_design_file() {
-        let args = vec!["ZPLab.exe".to_string(), "--silent".to_string()];
-        assert_eq!(design_path_from_args(&args), None);
-    }
+  #[test]
+  fn returns_none_without_a_design_file() {
+    let args = vec!["ZPLab.exe".to_string(), "--silent".to_string()];
+    assert_eq!(design_path_from_args(&args), None);
+  }
 
-    #[test]
-    fn picks_dlabel_files_too() {
-        let dir = std::env::temp_dir();
-        let file = dir.join("zplab_os_open_probe.xtc");
-        std::fs::write(&file, "<DLabel/>").unwrap();
-        let path = file.to_string_lossy().to_string();
-        let args = vec!["ZPLab.exe".to_string(), path.clone()];
-        assert_eq!(design_path_from_args(&args), Some(path));
-        std::fs::remove_file(&file).ok();
-    }
+  #[test]
+  fn picks_dlabel_files_too() {
+    let dir = std::env::temp_dir();
+    let file = dir.join("zplab_os_open_probe.xtc");
+    std::fs::write(&file, "<DLabel/>").unwrap();
+    let path = file.to_string_lossy().to_string();
+    let args = vec!["ZPLab.exe".to_string(), path.clone()];
+    assert_eq!(design_path_from_args(&args), Some(path));
+    std::fs::remove_file(&file).ok();
+  }
 }
-

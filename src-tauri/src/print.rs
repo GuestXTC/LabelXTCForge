@@ -13,6 +13,8 @@ const CONNECT_RETRIES: u32 = 2;
 const RETRY_BACKOFF: Duration = Duration::from_millis(300);
 
 /// One audit row. `payload` is set only when the bytes were kept for reprint.
+// Mirrors the log row one argument per column, which keeps the call sites flat.
+#[allow(clippy::too_many_arguments)]
 fn audit_tcp(
   host: &str,
   port: u16,
@@ -80,9 +82,17 @@ pub async fn send_zpl_tcp(host: String, port: u16, zpl: String) -> Result<TcpSen
           }
           Err(e) => {
             // Keep the payload: the operator can reprint it without rebuilding.
-            let payload = print_log::save_payload(&zpl)
-              .map(|p| p.to_string_lossy().into_owned());
-            audit_tcp(&host, port, &zpl, "error", attempts, started, Some(e.clone()), payload);
+            let payload = print_log::save_payload(&zpl).map(|p| p.to_string_lossy().into_owned());
+            audit_tcp(
+              &host,
+              port,
+              &zpl,
+              "error",
+              attempts,
+              started,
+              Some(e.clone()),
+              payload,
+            );
             return Err(e);
           }
         }
@@ -276,10 +286,7 @@ pub async fn send_raw_local(printer: String, data_b64: String) -> Result<(), Str
       raw_properties: RAW_PROPS,
       ..printers::common::base::job::PrinterJobOptions::none()
     };
-    target
-      .print(&raw, opts)
-      .map(|_| ())
-      .map_err(|e| e.message)
+    target.print(&raw, opts).map(|_| ()).map_err(|e| e.message)
   })
   .await?;
   let kept = res

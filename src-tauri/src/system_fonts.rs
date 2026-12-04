@@ -637,7 +637,10 @@ mod tests {
     let single = face0_bytes(&ttc).unwrap();
     assert_eq!(&single[..4], &[0, 1, 0, 0]);
     let face = read_face(&mut Cursor::new(&single)).unwrap();
-    assert_eq!((face.family.as_str(), face.style.as_str()), ("Microsoft YaHei", "Bold"));
+    assert_eq!(
+      (face.family.as_str(), face.style.as_str()),
+      ("Microsoft YaHei", "Bold")
+    );
     // 单字面文件原样返回，不做无谓拷贝。
     let plain = font("A", "B", 0, false);
     assert_eq!(face0_bytes(&plain).unwrap(), plain);
