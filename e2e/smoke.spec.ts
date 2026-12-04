@@ -29,7 +29,9 @@ test('boots, imports ZPL, adds a page, and regenerates output', async ({ page })
   // A clean import closes the dialog; a summary/choice view staying open
   // would mean the sample produced findings.
   await expect(page.getByRole('dialog')).toBeHidden();
-  await expect(page.getByText('80 × 40 mm')).toBeVisible();
+  // The label size now shows in the title bar, the ribbon and the status bar,
+  // so pin the status-bar copy by exact text.
+  await expect(page.getByText('80 × 40 mm', { exact: true })).toBeVisible();
 
   // The output panel defaults to collapsed.
   await page.getByRole('button', { name: 'Expand' }).click();

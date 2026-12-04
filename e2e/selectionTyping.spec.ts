@@ -2,6 +2,9 @@ import { test, expect, type Page } from '@playwright/test';
 
 async function dropOnCanvas(page: Page, entry: string) {
   const row = page.getByText(entry, { exact: true }).first();
+  // The palette scrolls: shapes fill the panel, so Text and the code groups sit
+  // below the fold until the row is brought into view.
+  await row.scrollIntoViewIfNeeded();
   await expect(row).toBeVisible();
   const from = await row.boundingBox();
   const canvas = await page.locator('.konvajs-content').boundingBox();
@@ -144,7 +147,11 @@ test('a selected text field leaves the menu and canvas keys available', async ({
   await expect(editor).toBeFocused();
   await page.keyboard.type('Hello');
 
-  const rotation = page.getByRole('button', { name: 'Rotation', exact: true });
+  // The rotation picker exists twice — the text formatting toolbar and the
+  // Properties panel — so pin the toolbar copy.
+  const rotation = page
+    .getByRole('toolbar', { name: 'Text formatting' })
+    .getByRole('button', { name: 'Rotation', exact: true });
   await rotation.click();
   await expect(page.getByRole('listbox')).toBeFocused();
   await page.keyboard.press('1');

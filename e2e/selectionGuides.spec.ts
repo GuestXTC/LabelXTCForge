@@ -195,17 +195,19 @@ test('the guides follow the frame of a multi-selection while it resizes', async 
   const rest = (await guides(page)) as Guides;
   expectOnFrame(rest);
 
-  const x = origin.x + rest.frame.maxX;
-  const y = origin.y + rest.frame.maxY;
+  // Grow from the top-left handle: a fitted label's bottom-right corner sits
+  // under the floating view bar, which would swallow the press.
+  const x = origin.x + rest.frame.minX;
+  const y = origin.y + rest.frame.minY;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + 40, y + 30, { steps: 6 });
-  await expect.poll(async () => (await guides(page))?.lines.maxX ?? 0).toBeGreaterThan(rest.lines.maxX + 20);
+  await page.mouse.move(x - 40, y - 30, { steps: 6 });
+  await expect.poll(async () => (await guides(page))?.lines.minX ?? 0).toBeLessThan(rest.lines.minX - 20);
   expectOnFrame(await guides(page));
   await page.mouse.up();
   await expect.poll(async () => {
     const g = await guides(page);
-    return g ? Math.abs(g.lines.maxY - g.frame.maxY) : 99;
+    return g ? Math.abs(g.lines.minY - g.frame.minY) : 99;
   }).toBeLessThanOrEqual(1);
   expect(pageErrors, pageErrors.map((e) => e.message).join('\n')).toHaveLength(0);
 });

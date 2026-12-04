@@ -7,7 +7,6 @@ import { PaletteEditToggle } from "./Palette/PaletteEditToggle";import { LabelCa
 import { Ribbon } from "./Ribbon";
 import { MenuBar } from "./Chrome/MenuBar";
 import { StatusBar } from "./Chrome/StatusBar";
-import { ZoomPill } from "./Chrome/ZoomPill";
 import { DocumentTabs } from "./Documents/DocumentTabs";
 import { TitleBar } from "./Chrome/TitleBar";
 import { WindowResizeHandles } from "./Chrome/WindowResizeHandles";
@@ -576,7 +575,6 @@ export function AppShell() {
             onViewRotationChange={(v) => setCanvasSettings({ viewRotation: v })}
             onOpenProperties={rightPanel.expand}
           />
-          <ZoomPill />
         </main>
 
         {rightPanel.collapsed ? (
