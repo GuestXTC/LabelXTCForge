@@ -14,6 +14,8 @@ import { TableDialog } from "./Table/TableDialog";
 import type { TableProps } from "@zplab/core/registry/table";
 import { findObjectById, isGroup } from "@zplab/core/types/Group";
 import { useLabelStore } from "../store/labelStore";
+import { useChrome } from "../hooks/useChrome";
+import { formatTemplate } from "../lib/formatTemplate";
 
 export interface RibbonActions {
   onNew: () => void;
@@ -70,6 +72,7 @@ function Sep() {
 
 /** 快捷属性：选中单个对象时直接改 X / Y / 旋转（单位与画布一致，按 dpmm 换算成毫米显示）。 */
 function QuickProps() {
+  const c = useChrome();
   const selectedIds = useLabelStore((s) => s.selectedIds);
   const page = useLabelStore((s) => s.pages[s.currentPageIndex]);
   const updateObject = useLabelStore((s) => s.updateObject);
@@ -96,12 +99,14 @@ function QuickProps() {
   return (
     <div className="flex flex-col justify-center gap-1 px-2">
       <div className="flex items-center gap-2">
-        {cell("X坐标", leaf ? mm(leaf.x) : "—", leaf ? (v) => updateObject(leaf.id, { x: Math.round(v * dpmm) }) : undefined)}
-        {cell("Y坐标", leaf ? mm(leaf.y) : "—", leaf ? (v) => updateObject(leaf.id, { y: Math.round(v * dpmm) }) : undefined)}
-        {cell("旋转", leaf ? leaf.rotation ?? 0 : "—", leaf ? (v) => updateObject(leaf.id, { rotation: v }) : undefined)}
+        {cell(c.xPos, leaf ? mm(leaf.x) : "—", leaf ? (v) => updateObject(leaf.id, { x: Math.round(v * dpmm) }) : undefined)}
+        {cell(c.yPos, leaf ? mm(leaf.y) : "—", leaf ? (v) => updateObject(leaf.id, { y: Math.round(v * dpmm) }) : undefined)}
+        {cell(c.rotation, leaf ? leaf.rotation ?? 0 : "—", leaf ? (v) => updateObject(leaf.id, { rotation: v }) : undefined)}
       </div>
       <span className="text-[10px] leading-none text-muted">
-        {leaf ? `已选中 1 个 · 类型 ${leaf.type}` : "未选中对象时不可编辑"}
+        {leaf
+          ? formatTemplate(c.selectedOneFmt, { n: "1", type: leaf.type })
+          : c.noneSelected}
       </span>
     </div>
   );
@@ -110,6 +115,7 @@ function QuickProps() {
 /** 右上角的版本号（原来打印按钮的位置）：平时只显示版本，点一下手动查更新；
  *  查到新版本就地变成「有新版本 vX」的高亮按钮，点它直接下载安装并重启。 */
 function VersionBadge() {
+  const c = useChrome();
   const appUpdate = useLabelStore((s) => s.appUpdate);
   const checkForAppUpdate = useLabelStore((s) => s.checkForAppUpdate);
   const installAppUpdate = useLabelStore((s) => s.installAppUpdate);
@@ -123,29 +129,29 @@ function VersionBadge() {
 
   const label =
     appUpdate.phase === "checking"
-      ? "检查中…"
+      ? c.updChecking
       : appUpdate.phase === "installing"
-        ? "更新中…"
+        ? c.updInstalling
         : appUpdate.phase === "installed"
-          ? "重启生效"
+          ? c.updRestart
           : appUpdate.phase === "available"
-            ? `新版本 ${appUpdate.version}`
+            ? formatTemplate(c.updNewFmt, { version: appUpdate.version ?? "" })
             : appUpdate.phase === "error"
-              ? "检查失败"
+              ? c.updFailed
               : appUpdate.phase === "upToDate"
-                ? "已是最新"
+                ? c.updLatest
                 : `v${__APP_VERSION__}`;
 
   const hint =
     appUpdate.phase === "available"
-      ? `发现新版本 ${appUpdate.version}，点击立即更新`
+      ? formatTemplate(c.hintAvailableFmt, { version: appUpdate.version ?? "" })
       : appUpdate.phase === "installed"
-        ? "更新已下载，点击重启完成安装"
+        ? c.hintInstalled
         : appUpdate.phase === "error"
-          ? `检查更新失败：${appUpdate.message}（点击重试）`
+          ? formatTemplate(c.hintErrorFmt, { error: appUpdate.message ?? "" })
           : appUpdate.phase === "checking"
-            ? "正在检查更新"
-            : "点击检查更新";
+            ? c.hintChecking
+            : c.hintIdle;
 
   const busy =
     appUpdate.phase === "checking" || appUpdate.phase === "installing";
@@ -177,6 +183,7 @@ function VersionBadge() {
 
 /** 顶部图标工具条（仿驰腾）：左侧大图标动作，中段撤销/表格，右侧快捷属性与打印。 */
 export function Ribbon(actions: RibbonActions) {
+  const c = useChrome();
   const [tableDialog, setTableDialog] = useState<{ targetId?: string; initial?: TableProps } | null>(null);
   const selectedIds = useLabelStore((s) => s.selectedIds);
   const page = useLabelStore((s) => s.pages[s.currentPageIndex]);
@@ -193,17 +200,17 @@ export function Ribbon(actions: RibbonActions) {
             <Sep />
           </>
         )}
-        <BigButton icon={DocumentPlusIcon} label="新建" onClick={actions.onNew} />
-        <BigButton icon={FolderOpenIcon} label="打开" onClick={actions.onOpen} />
-        <BigButton icon={ArrowDownTrayIcon} label="保存" onClick={actions.onSave} />
-        <BigButton icon={PrinterIcon} label="打印" onClick={actions.onPrint} accent />
+        <BigButton icon={DocumentPlusIcon} label={c.new} onClick={actions.onNew} />
+        <BigButton icon={FolderOpenIcon} label={c.open} onClick={actions.onOpen} />
+        <BigButton icon={ArrowDownTrayIcon} label={c.save} onClick={actions.onSave} />
+        <BigButton icon={PrinterIcon} label={c.print} onClick={actions.onPrint} accent />
         <Sep />
-        <BigButton icon={ArrowUturnLeftIcon} label="撤销" onClick={actions.onUndo} disabled={!actions.canUndo} />
-        <BigButton icon={ArrowUturnRightIcon} label="重做" onClick={actions.onRedo} disabled={!actions.canRedo} />
+        <BigButton icon={ArrowUturnLeftIcon} label={c.undo} onClick={actions.onUndo} disabled={!actions.canUndo} />
+        <BigButton icon={ArrowUturnRightIcon} label={c.redo} onClick={actions.onRedo} disabled={!actions.canRedo} />
         <Sep />
         <BigButton
           icon={TableCellsIcon}
-          label={selectedTable ? "编辑表格" : "表格"}
+          label={selectedTable ? c.editTable : c.table}
           onClick={() =>
             selectedTable && selectedNode
               ? setTableDialog({ targetId: selectedNode.id, initial: selectedTable })
@@ -216,7 +223,7 @@ export function Ribbon(actions: RibbonActions) {
           {actions.documentMeta && (
             <span className="mr-2 font-mono text-[11px] text-muted">{actions.documentMeta}</span>
           )}
-          <BigButton icon={EyeIcon} label="打印预览" onClick={actions.onPreview ?? actions.onPrint} />
+          <BigButton icon={EyeIcon} label={c.printPreview} onClick={actions.onPreview ?? actions.onPrint} />
           <VersionBadge />
         </div>
       </div>

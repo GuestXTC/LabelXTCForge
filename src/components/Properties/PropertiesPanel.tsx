@@ -23,6 +23,8 @@ import {
 } from "@zplab/core/lib/units";
 import type { Unit } from "@zplab/core/lib/units";
 import { useT } from "../../hooks/useT";
+import { useChrome } from "../../hooks/useChrome";
+import { formatTemplate } from "../../lib/formatTemplate";
 import { useSystemDirectoryFontGroup } from "../../hooks/useSystemDirectoryFontGroup";
 import { SectionCard, StaticSectionCard } from "./SectionCard";
 import { UnitNumberInput } from "./UnitNumberInput";
@@ -489,6 +491,7 @@ function LabelConfigPanel({
   onUnitChange,
 }: LabelConfigPanelProps) {
   const t = useT();
+  const c = useChrome();
   const [pendingDpmm, setPendingDpmm] = useState<{ toDpmm: number; configPatch?: Partial<LabelConfig> } | null>(null);
   // Skip a dead rescale prompt: open only when rescaleDesign would actually
   // change a field for the pending target. Read on demand rather than
@@ -538,7 +541,7 @@ function LabelConfigPanel({
     t.label.defaultFontIdNone,
     // Built-ins keep imported ZPL and legacy labels editable, but their substitute
     // face is not what the label was designed with, so they are marked as compat.
-    `${t.registry.text.fontGroupBuiltin}（兼容旧标签）`,
+    formatTemplate(c.compatOldFmt, { group: t.registry.text.fontGroupBuiltin }),
     label.defaultFontId,
   );
 
@@ -609,7 +612,7 @@ function LabelConfigPanel({
     label,
     t,
     t.label.defaultFontIdNone,
-    `${t.registry.text.fontGroupBuiltin}（兼容旧标签）`,
+    formatTemplate(c.compatOldFmt, { group: t.registry.text.fontGroupBuiltin }),
     unifiedKey.startsWith('id:') ? unifiedKey.slice(3) : '',
   );
   const applyFontEverywhere = (v: string) => {
@@ -757,22 +760,22 @@ function LabelConfigPanel({
           />
         </div>
         <div className="flex flex-col gap-1">
-          <FieldLabel cmd="^A">统一修改所有文字字体</FieldLabel>
+          <FieldLabel cmd="^A">{c.unifyFont}</FieldLabel>
           <Select
-            aria-label="统一修改所有文字字体"
+            aria-label={c.unifyFont}
             value={unifiedValue}
             groups={[primaryGroup, ...fontGroupsUnified.slice(1), ...fileGroup, ...systemDirGroup]}
             disabled={locked}
             onChange={applyFontEverywhere}
           />
           <span className="text-[10px] text-muted">
-            选中一个字体，本标签所有页面上每段文字一次性换成它（一步撤销可回退）。留空项＝回到默认字模。
+            {c.unifyFontHint}
           </span>
         </div>
         <div className="flex flex-col gap-1">
-          <FieldLabel cmd="^A">统一修改所有文字字号（字高）</FieldLabel>
+          <FieldLabel cmd="^A">{c.unifySize}</FieldLabel>
           <UnitNumberInput
-            label="统一字号"
+            label={c.unifySizeLabel}
             valueDots={unifiedHeight}
             minDots={1}
             allowUnset
@@ -784,7 +787,7 @@ function LabelConfigPanel({
             zplCmd="^A"
           />
           <span className="text-[10px] text-muted">
-            改一次，本标签所有页面上每段文字的字高一起变（一步撤销可回退）；当前字号不一致时这里是空值。
+            {c.unifySizeHint}
           </span>
         </div>
         <div className={`grid grid-cols-2 ${fieldGridCols}`}>
@@ -815,3 +818,4 @@ function LabelConfigPanel({
     </div>
   );
 }
+

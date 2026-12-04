@@ -10,6 +10,8 @@ import { useLabelStore, useCurrentObjects, currentPageLabel } from "../../store/
 import { fontPrimaryGroup, fontSelectGroups } from "../Properties/fontSelectGroups";
 import { Select } from "../ui/Select";
 import { useT } from "../../hooks/useT";
+import { useChrome } from "../../hooks/useChrome";
+import { formatTemplate } from "../../lib/formatTemplate";
 import { useSystemDirectoryFontGroup } from "../../hooks/useSystemDirectoryFontGroup";
 import { dotsToUnit, unitToMm, unitLabel } from "@zplab/core/lib/units";
 import { effectiveDpmm } from "@zplab/core/types/LabelConfig";
@@ -49,11 +51,11 @@ function textObjects(objects: LabelObject[], ids: readonly string[]): (LabelObje
   return found;
 }
 
-const JUSTIFY: { value: BlockJustify; icon: typeof Bars3Icon; title: string }[] = [
-  { value: "L", icon: Bars3Icon, title: "左对齐" },
-  { value: "C", icon: Bars3BottomRightIcon, title: "居中" },
-  { value: "R", icon: Bars3BottomLeftIcon, title: "右对齐" },
-  { value: "J", icon: Bars4Icon, title: "两端对齐" },
+const JUSTIFY: { value: BlockJustify; icon: typeof Bars3Icon; label: "alignLeft" | "alignCenter" | "alignRight" | "alignJustify" }[] = [
+  { value: "L", icon: Bars3Icon, label: "alignLeft" },
+  { value: "C", icon: Bars3BottomRightIcon, label: "alignCenter" },
+  { value: "R", icon: Bars3BottomLeftIcon, label: "alignRight" },
+  { value: "J", icon: Bars4Icon, label: "alignJustify" },
 ];
 
 /**
@@ -63,6 +65,7 @@ const JUSTIFY: { value: BlockJustify; icon: typeof Bars3Icon; title: string }[] 
  */
 export function TextToolbar() {
   const t = useT();
+  const c = useChrome();
   const objects = useCurrentObjects();
   const label = useLabelStore(currentPageLabel);
   const selectedIds = useLabelStore((s) => s.selectedIds);
@@ -132,14 +135,14 @@ export function TextToolbar() {
     <div
       className="shrink-0 flex h-9 items-center gap-1 border-b border-border bg-surface px-2"
       role="toolbar"
-      aria-label="文字格式"
+      aria-label={c.textFormat}
     >
       <div className="w-[150px] shrink-0">
         <Select
-          aria-label="字体"
+          aria-label={c.font}
           value={fontValue}
           groups={[
-            fontPrimaryGroup("默认字体", sysFonts),
+            fontPrimaryGroup(c.defaultFont, sysFonts),
             ...fontGroups.slice(1),
             ...fileGroup,
             ...systemDirGroup,
@@ -152,8 +155,8 @@ export function TextToolbar() {
       <div className="flex h-7 w-[92px] shrink-0 items-center gap-1 rounded border border-border bg-surface-2 px-1.5">
         <input
           type="number"
-          aria-label="字高"
-          title="字高（字体的高度，决定字号大小）"
+          aria-label={c.fontSize}
+          title={c.fontSizeHint}
           className="w-full min-w-0 bg-transparent font-mono text-xs text-text outline-none disabled:cursor-not-allowed"
           value={heightText}
           step={0.1}
@@ -170,23 +173,24 @@ export function TextToolbar() {
 
       <Sep />
 
-      <Toggle active={boldValue} disabled={disabled} title="粗体（仅画布/位图输出，ZPL 无粗体指令）" onClick={() => patchAll({ bold: !boldValue })}>
+      <Toggle active={boldValue} disabled={disabled} title={c.boldHint} onClick={() => patchAll({ bold: !boldValue })}>
         <BoldIcon className="h-4 w-4" />
       </Toggle>
-      <Toggle active={reverseValue} disabled={disabled} title="反白（黑底白字）" onClick={() => patchAll({ reverse: !reverseValue })}>
-        <span className="text-[12px] font-semibold">反</span>
+      <Toggle active={reverseValue} disabled={disabled} title={c.reverseHint} onClick={() => patchAll({ reverse: !reverseValue })}>
+        <span className="text-[12px] font-semibold">{c.reverseShort}</span>
       </Toggle>
 
       <Sep />
 
       {JUSTIFY.filter((j) => (BLOCK_JUSTIFY_VALUES as readonly string[]).includes(j.value)).map((j) => {
         const Icon = j.icon;
+        const align = c[j.label];
         return (
           <Toggle
             key={j.value}
             active={justifyValue === j.value}
             disabled={!justifyEnabled}
-            title={justifyEnabled ? j.title : `${j.title}（仅块文本 ^FB/^TB 支持）`}
+            title={justifyEnabled ? align : formatTemplate(c.alignBlockOnlyFmt, { align })}
             onClick={() => patchAll({ blockJustify: j.value })}
           >
             <Icon className="h-4 w-4" />
@@ -198,7 +202,7 @@ export function TextToolbar() {
 
       <div className="w-[86px] shrink-0">
         <Select
-          aria-label="旋转"
+          aria-label={c.rotate}
           value={String(rotationValue ?? "")}
           disabled={disabled}
           groups={[{ options: [
@@ -212,7 +216,7 @@ export function TextToolbar() {
       </div>
 
       <span className="ml-auto pr-1 text-[11px] text-muted">
-        {disabled ? "选中文字后可调整" : `已选 ${texts.length} 个文字对象`}
+        {disabled ? c.textSelectHint : formatTemplate(c.textSelectedFmt, { n: String(texts.length) })}
       </span>
     </div>
   );

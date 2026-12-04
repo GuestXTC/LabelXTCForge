@@ -38,6 +38,9 @@ const propsOf = (id: string) => {
 
 beforeEach(() => {
   useLabelStore.setState({
+    // Chrome labels follow the settings' language picker; pin Chinese so the
+    // textual assertions below stay readable.
+    locale: "zh-hans",
     canvasSettings: { ...DEFAULT_CANVAS_SETTINGS },
     currentPageIndex: 0,
     pages: [{ objects: [text("a"), text("b", { fontHeight: 40 })] as never }],
@@ -74,5 +77,12 @@ describe("TextToolbar", () => {
     useLabelStore.setState({ selectedIds: ["a"] });
     render(<TextToolbar />);
     expect(screen.getByLabelText(/左对齐/).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("语言换成 English 后工具条标题随之切换", () => {
+    useLabelStore.setState({ locale: "en" });
+    render(<TextToolbar />);
+    expect(screen.getByRole("toolbar").getAttribute("aria-label")).toBe("Text formatting");
+    expect(screen.getByLabelText("Text height")).toBeTruthy();
   });
 });

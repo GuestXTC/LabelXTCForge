@@ -1,7 +1,7 @@
 {
   "name": "zplab",
   "private": true,
-  "version": "0.9.108",
+  "version": "0.9.109",
   "type": "module",
   "packageManager": "pnpm@10.30.3",
   "engines": {

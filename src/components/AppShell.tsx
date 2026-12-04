@@ -66,6 +66,7 @@ import { VariableBuilderModal } from "./Properties/VariableBuilderModal";
 import { mmToUnit } from "@zplab/core/lib/units";
 import { localeOptions } from "../locales";
 import { useT } from "../hooks/useT";
+import { useChrome } from "../hooks/useChrome";
 import { kbd } from "../lib/kbd";
 import { useGlobalShortcuts } from "../hooks/useGlobalShortcuts";
 import { useDesignFileActions } from "../hooks/useDesignFileActions";
@@ -98,6 +99,7 @@ const MENU_ICONS: Partial<Record<MenuItemId, ComponentType<SVGProps<SVGSVGElemen
 
 export function AppShell() {
   const t = useT();
+  const c = useChrome();
   const label = useLabelStore((s) => s.label);
   const pages = useLabelStore((s) => s.pages);
   const selectObject = useLabelStore((s) => s.selectObject);
@@ -542,17 +544,17 @@ export function AppShell() {
         ) : libraryOpen ? (
           <aside className="ui-panel w-[228px] shrink-0 flex flex-col min-h-0">
             <div className="shrink-0 flex items-center justify-between border-b border-border bg-surface pl-2 pr-1 py-1">
-              <span className="text-[11px] font-medium text-text">组件库</span>
+              <span className="text-[11px] font-medium text-text">{c.paletteTitle}</span>
               <div className="flex items-center">
                 <PaletteEditToggle />
                 <PaletteViewToggle />
-                <PaneToggle side="left" open title="收起组件库" onToggle={() => setLibraryOpen(false)} />
+                <PaneToggle side="left" open title={c.paletteCollapse} onToggle={() => setLibraryOpen(false)} />
               </div>
             </div>
             <ObjectPalette />
           </aside>
         ) : (
-          <PaneToggle side="left" open={false} title="展开组件库" onToggle={() => setLibraryOpen(true)} />
+          <PaneToggle side="left" open={false} title={c.paletteExpand} onToggle={() => setLibraryOpen(true)} />
         )}
 
         <main className="ui-panel relative flex-1 min-h-0 overflow-hidden">
@@ -655,3 +657,4 @@ export function AppShell() {
     </div>
   );
 }
+

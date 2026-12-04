@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { DocumentTabs } from "../Documents/DocumentTabs";
+import { useChrome } from "../../hooks/useChrome";
 
 /**
  * 自绘标题栏（桌面版）：窗口去掉了系统标题栏（tauri.conf 的 decorations:false），
@@ -8,6 +9,7 @@ import { DocumentTabs } from "../Documents/DocumentTabs";
  * 左侧是应用图标 + 名称，紧接着就是文档标签——和驰腾一样，标签不单独占一行。
  */
 export function TitleBar() {
+  const c = useChrome();
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -46,20 +48,20 @@ export function TitleBar() {
       </div>
 
       <div className="flex shrink-0 items-center self-stretch">
-        <WindowButton label="最小化" onClick={() => void win.minimize()}>
+        <WindowButton label={c.winMinimize} onClick={() => void win.minimize()}>
           <svg viewBox="0 0 10 10" className="h-[10px] w-[10px]" aria-hidden="true">
             <path d="M2 5h6" stroke="currentColor" strokeWidth="1" />
           </svg>
         </WindowButton>
         <WindowButton
-          label={maximized ? "还原" : "最大化"}
+          label={maximized ? c.winRestore : c.winMaximize}
           onClick={() => void win.toggleMaximize()}
         >
           <svg viewBox="0 0 10 10" className="h-[10px] w-[10px]" aria-hidden="true">
             <rect x="2.5" y="2.5" width="5" height="5" fill="none" stroke="currentColor" strokeWidth="1" />
           </svg>
         </WindowButton>
-        <WindowButton label="关闭" onClick={() => void win.close()} danger>
+        <WindowButton label={c.winClose} onClick={() => void win.close()} danger>
           <svg viewBox="0 0 10 10" className="h-[10px] w-[10px]" aria-hidden="true">
             <path d="M2.5 2.5l5 5M7.5 2.5l-5 5" stroke="currentColor" strokeWidth="1" />
           </svg>

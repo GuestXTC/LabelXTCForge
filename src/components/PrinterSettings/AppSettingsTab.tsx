@@ -7,7 +7,8 @@ import { labelCls, sectionHeadingCls } from "../ui/formStyles";
 import { DangerConfirmButton } from "../ui/DangerConfirmButton";
 import { Select } from "../ui/Select";
 import { GitHubIcon } from "../ui/GitHubIcon";
-import { localeOptions, type LocaleCode } from "../../locales";
+import type { LocaleCode } from "../../locales";
+import { chromeLocaleOptions, isChromeLocale } from "../../locales/chrome";
 import { openExternal, REPO_URL } from "../../lib/openExternal";
 
 function SettingToggle({ checked, onChange, label, hint }: {
@@ -65,10 +66,12 @@ export function AppSettingsTab() {
           <div className="flex flex-col gap-1">
             <span className={labelCls}>{loc.language}</span>
             <Select<LocaleCode>
-              value={locale}
+              value={isChromeLocale(locale) ? locale : "en"}
               onChange={setLocale}
               aria-label={loc.language}
-              groups={[{ options: localeOptions() }]}
+              groups={[{
+                options: chromeLocaleOptions().map((o) => ({ value: o.value as LocaleCode, label: o.label })),
+              }]}
             />
           </div>
           <div className="flex flex-col gap-1">
