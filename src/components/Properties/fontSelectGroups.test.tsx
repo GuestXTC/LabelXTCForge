@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fontSelectGroups } from './fontSelectGroups';
+import { fontPrimaryGroup, fontSelectGroups } from './fontSelectGroups';
 
 const t = {
   registry: {
@@ -39,5 +39,18 @@ describe('fontSelectGroups', () => {
     const groups = fontSelectGroups(label, t, '（无）', undefined, 'A');
     const all = labelsOf(groups as never);
     expect(all.filter((l) => l === '位图字体')).toHaveLength(1);
+  });
+});
+
+describe('fontPrimaryGroup', () => {
+  it('默认项和内置字体平铺在一组，不带分组标题', () => {
+    const fonts = [
+      { family: 'Noto Sans SC', style: 'Medium', file_name: 'NotoSansSC-Medium.ttf', path: 'p', bytes: 1, restricted: false, variable: false, bundled: true },
+      { family: 'Smiley Sans', style: 'Oblique', file_name: 'SmileySans-Oblique.ttf', path: 'p', bytes: 1, restricted: false, variable: false, bundled: true },
+    ] as never;
+    const group = fontPrimaryGroup('默认字体', fonts);
+    expect(group.label).toBeUndefined();
+    expect(group.options.map((o) => o.label)).toEqual(['默认字体', '思源黑体 Medium', '得意黑']);
+    expect(group.options[0]!.value).toBe('');
   });
 });

@@ -7,7 +7,7 @@ import {
   BoldIcon,
 } from "@heroicons/react/24/outline";
 import { useLabelStore, useCurrentObjects, currentPageLabel } from "../../store/labelStore";
-import { fontSelectGroups } from "../Properties/fontSelectGroups";
+import { fontPrimaryGroup, fontSelectGroups } from "../Properties/fontSelectGroups";
 import { Select } from "../ui/Select";
 import { useT } from "../../hooks/useT";
 import { useSystemDirectoryFontGroup } from "../../hooks/useSystemDirectoryFontGroup";
@@ -19,7 +19,6 @@ import {
   parseSystemFontValue,
   systemFontValue,
   curatedSystemFonts,
-  fontDisplayName,
 } from "../../lib/systemFontPick";
 import type { SystemFont } from "../../lib/systemFonts";
 import { resolveTextMode } from "@zplab/core/registry/text";
@@ -75,19 +74,6 @@ export function TextToolbar() {
   useEffect(() => {
     void curatedSystemFonts().then(setSysFonts);
   }, []);
-
-  const sysGroup = useMemo(
-    () =>
-      sysFonts.length > 0
-        ? [
-            {
-              label: "常用字体",
-              options: sysFonts.map((f) => ({ value: systemFontValue(f), label: fontDisplayName(f) })),
-            },
-          ]
-        : [],
-    [sysFonts],
-  );
 
   const disabled = texts.length === 0;
 
@@ -152,7 +138,12 @@ export function TextToolbar() {
         <Select
           aria-label="字体"
           value={fontValue}
-          groups={[{ options: [{ value: "", label: "默认字体" }] }, ...fontGroups, ...sysGroup, ...fileGroup, ...systemDirGroup]}
+          groups={[
+            fontPrimaryGroup("默认字体", sysFonts),
+            ...fontGroups.slice(1),
+            ...fileGroup,
+            ...systemDirGroup,
+          ]}
           disabled={disabled}
           onChange={applyFont}
         />

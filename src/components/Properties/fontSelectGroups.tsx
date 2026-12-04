@@ -5,7 +5,25 @@ import {
 } from '@zplab/core/lib/customFonts';
 import type { LabelConfig } from '@zplab/core/types/LabelConfig';
 import type { Translations } from '../../locales';
+import { fontDisplayName, systemFontValue } from '../../lib/systemFontPick';
+import type { SystemFont } from '../../lib/systemFonts';
 import type { SelectGroup } from '../ui/Select';
+
+/**
+ * 下拉最上面那一组：默认/使用标签默认 + 内置字体，平铺在一起、不带分组标题。
+ * 内置字体是日常主力，独立成「常用字体」分组反而多一层折叠感。
+ */
+export function fontPrimaryGroup(
+  defaultLabel: string,
+  fonts: readonly SystemFont[],
+): SelectGroup<string> {
+  return {
+    options: [
+      { value: '', label: defaultLabel },
+      ...fonts.map((f) => ({ value: systemFontValue(f), label: fontDisplayName(f) })),
+    ],
+  };
+}
 
 /**
  * Display name for a built-in ZPL font. Per the spec's Font Matrices only a

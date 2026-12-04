@@ -15,14 +15,13 @@ import { SectionCard, StaticSectionCard } from "../components/Properties/Section
 import { SerialModeCheckbox, SerialParts } from "../components/Properties/SerialModeSection";
 import { FieldLabel, ZplCmd } from "../components/Properties/ZplCmd";
 import { Select } from "../components/ui/Select";
-import { fontSelectGroups } from "../components/Properties/fontSelectGroups";
+import { fontPrimaryGroup, fontSelectGroups } from "../components/Properties/fontSelectGroups";
 import {
   SYSTEM_FONT_PREFIX,
   loadSystemFont,
   parseSystemFontValue,
   systemFontValue,
   curatedSystemFonts,
-  fontDisplayName,
 } from "../lib/systemFontPick";
 import type { SystemFont } from "../lib/systemFonts";
 import { fieldGridCols, fieldGridCell } from "../components/ui/formStyles";
@@ -52,18 +51,7 @@ export const textPanel: ObjectTypeUi<TextProps> = {
     const sysMatch = p.printerFontName
       ? sysFonts.find((f) => f.file_name.toLowerCase() === (p.printerFontName as string).toLowerCase())
       : undefined;
-    const sysGroup =
-      sysFonts.length > 0
-        ? [
-            {
-              label: "常用字体",
-              options: sysFonts.map((f) => ({
-                value: systemFontValue(f),
-                label: fontDisplayName(f),
-              })),
-            },
-          ]
-        : [];
+    const sysGroup = fontPrimaryGroup(t.registry.text.useLabelDefault, sysFonts);
     // 手动填的文件名不在系统列表里时也要能显示在触发器上。
     const fileGroup =
       p.printerFontName && !sysMatch
@@ -92,7 +80,7 @@ export const textPanel: ObjectTypeUi<TextProps> = {
             <Select
               aria-label={t.registry.text.printerFont}
               value={fontValue}
-              groups={[...fontGroups, ...sysGroup, ...fileGroup, ...systemDirGroup]}
+              groups={[...(sysFonts.length > 0 ? [sysGroup] : fontGroups.slice(0, 1)), ...fontGroups.slice(1), ...fileGroup, ...systemDirGroup]}
               onChange={(v) => {
                 if (v.startsWith(SYSTEM_FONT_PREFIX)) {
                   const font = parseSystemFontValue(v, sysFonts);

@@ -32,14 +32,13 @@ import { SegmentedControl } from "../ui/SegmentedControl";
 import { Select } from "../ui/Select";
 import { positionTypeOf, supportsPositionToggle } from "../../lib/positionConvert";
 import { rescaleWouldChange } from "../../lib/densityRescale";
-import { fontSelectGroups } from "./fontSelectGroups";
+import { fontPrimaryGroup, fontSelectGroups } from "./fontSelectGroups";
 import {
   SYSTEM_FONT_PREFIX,
   loadSystemFont,
   parseSystemFontValue,
   systemFontValue,
   curatedSystemFonts,
-  fontDisplayName,
 } from "../../lib/systemFontPick";
 import type { SystemFont } from "../../lib/systemFonts";
 import { AlignToolbar } from "./AlignToolbar";
@@ -593,18 +592,7 @@ function LabelConfigPanel({
     ? sysFonts.find((f) => f.file_name.toLowerCase() === unifiedKey.slice(5).toLowerCase())
     : undefined;
   const systemDirGroup = useSystemDirectoryFontGroup();
-  const sysGroup =
-    sysFonts.length > 0
-      ? [
-          {
-            label: '常用字体',
-            options: sysFonts.map((f) => ({
-              value: systemFontValue(f),
-              label: fontDisplayName(f),
-            })),
-          },
-        ]
-      : [];
+  const primaryGroup = fontPrimaryGroup(t.label.defaultFontIdNone, sysFonts);
   const unifiedValue = sysMatch
     ? systemFontValue(sysMatch)
     : unifiedKey.startsWith('id:')
@@ -764,7 +752,7 @@ function LabelConfigPanel({
           <Select
             aria-label={t.label.defaultFontId}
             value={label.defaultFontId ?? ""}
-            groups={fontGroups}
+            groups={[primaryGroup, ...fontGroups.slice(1)]}
             onChange={(v) => onUpdate({ defaultFontId: v || undefined })}
           />
         </div>
@@ -773,7 +761,7 @@ function LabelConfigPanel({
           <Select
             aria-label="统一修改所有文字字体"
             value={unifiedValue}
-            groups={[...fontGroupsUnified, ...sysGroup, ...fileGroup, ...systemDirGroup]}
+            groups={[primaryGroup, ...fontGroupsUnified.slice(1), ...fileGroup, ...systemDirGroup]}
             disabled={locked}
             onChange={applyFontEverywhere}
           />
