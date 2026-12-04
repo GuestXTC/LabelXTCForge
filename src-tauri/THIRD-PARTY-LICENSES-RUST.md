@@ -8,7 +8,7 @@ drifts from the locked dependencies.
 
 ## Overview
 
-- MIT License (439)
+- MIT License (441)
 - Unicode License v3 (19)
 - Apache License 2.0 (7)
 - BSD 3-Clause "New" or "Revised" License (5)
@@ -5087,6 +5087,7 @@ SOFTWARE.
 Used by:
 
 - [cfb 0.14.0](https://github.com/mdsteele/rust-cfb)
+- [cfb 0.16.0](https://github.com/mdsteele/rust-cfb)
 ````
 MIT License
 
@@ -5823,7 +5824,7 @@ SOFTWARE.
 
 Used by:
 
-- [zplab 0.9.1](https://github.com/u8array/ZPLab)
+- [zplab 0.9.110](https://github.com/u8array/ZPLab)
 - [block2 0.6.2](https://github.com/madsmtm/objc2)
 - [brotli-decompressor 6.0.1](https://github.com/dropbox/rust-brotli-decompressor)
 - [cargo_toml 1.0.1](https://gitlab.com/lib.rs/cargo_toml)
@@ -5848,6 +5849,7 @@ Used by:
 - [tauri-plugin-fs 2.7.1](https://github.com/tauri-apps/plugins-workspace)
 - [tauri-plugin-opener 2.7.3](https://github.com/tauri-apps/plugins-workspace)
 - [tauri-plugin-process 2.4.0](https://github.com/tauri-apps/plugins-workspace)
+- [tauri-plugin-single-instance 2.5.5](https://github.com/tauri-apps/plugins-workspace)
 - [tauri-plugin-updater 2.14.1](https://github.com/tauri-apps/plugins-workspace)
 - [tauri-plugin-window-state 2.5.0](https://github.com/tauri-apps/plugins-workspace)
 - [tauri-plugin 2.7.2](https://github.com/tauri-apps/tauri)
@@ -6730,7 +6732,7 @@ SOFTWARE.
 
 Used by:
 
-- [calamine 0.38.0](https://github.com/tafia/calamine)
+- [calamine 0.39.0](https://github.com/tafia/calamine)
 - [quick-xml 0.42.0](https://github.com/tafia/quick-xml)
 ````
 The MIT License (MIT)
