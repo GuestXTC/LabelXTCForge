@@ -44,6 +44,10 @@ const loaders = {
   "zh-hant": () => import("./catalog/zh-hant.json"),
   ja: () => import("./catalog/ja.json"),
   ko: () => import("./catalog/ko.json"),
+  ru: () => import("./catalog/ru.json"),
+  hi: () => import("./catalog/hi.json"),
+  bn: () => import("./catalog/bn.json"),
+  vi: () => import("./catalog/vi.json"),
 } satisfies Partial<Record<LocaleCode, () => Promise<{ default: CatalogSummaries }>>>;
 
 export const CATALOG_SUMMARY_LOCALES = Object.keys(loaders) as readonly (keyof typeof loaders)[];

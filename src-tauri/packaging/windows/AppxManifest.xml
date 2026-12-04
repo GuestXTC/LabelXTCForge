@@ -54,6 +54,10 @@
     <Resource Language="zh-Hant" />
     <Resource Language="ja" />
     <Resource Language="ko" />
+    <Resource Language="ru" />
+    <Resource Language="hi" />
+    <Resource Language="bn" />
+    <Resource Language="vi" />
   </Resources>
   <Applications>
     <Application Id="LabelXTCForge" Executable="LabelXTCForge.exe" EntryPoint="Windows.FullTrustApplication">

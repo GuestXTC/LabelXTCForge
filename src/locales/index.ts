@@ -59,6 +59,10 @@ const loaders = {
   'zh-hant': () => import('./zh-hant'),
   ja: () => import('./ja'),
   ko: () => import('./ko'),
+  ru: () => import('./ru'),
+  hi: () => import('./hi'),
+  bn: () => import('./bn'),
+  vi: () => import('./vi'),
 } satisfies Record<string, () => Promise<{ default: Translations }>>;
 
 export type LocaleCode = keyof typeof loaders;
@@ -73,9 +77,8 @@ export function isLocaleCode(value: string): value is LocaleCode {
 
 const cache = new Map<LocaleCode, Translations>([['en', en]]);
 
-/** Load (and cache) a locale's translations. A code with no upstream
- *  dictionary (this fork's chrome-only languages such as `ru`/`hi`) paints the
- *  panels in English instead of failing the switch. */
+/** Load (and cache) a locale's translations. A code outside the loader map
+ *  paints the panels in English instead of failing the switch. */
 export async function loadLocale(code: LocaleCode): Promise<Translations> {
   const hit = cache.get(code);
   if (hit) return hit;
@@ -122,6 +125,10 @@ export const localeNames: Record<LocaleCode, string> = {
   'zh-hant': '中文 (繁體)',
   ja: '日本語',
   ko: '한국어',
+  ru: 'Русский',
+  hi: 'हिन्दी',
+  bn: 'বাংলা',
+  vi: 'Tiếng Việt',
 };
 
 /** localeNames as `{value, label}` options for the language pickers (settings

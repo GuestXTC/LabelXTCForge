@@ -610,9 +610,9 @@ const dictionaries: Record<string, ChromeStrings> & { en: ChromeStrings } = {
   vi,
 };
 
-/** Languages the settings picker offers. Content panels come from the upstream
- *  locale dictionaries; ru/hi/bn/vi have no upstream dictionary yet, so their
- *  panels fall back to English while the chrome is translated. */
+/** Languages the settings picker offers. Content panels come from the locale
+ *  dictionaries in `locales/index.ts`; every code below has one, so the chrome
+ *  and the panels switch together. */
 export const CHROME_LOCALES = [
   'zh-hans',
   'zh-hant',

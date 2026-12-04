@@ -14,6 +14,7 @@
 
 | 版本 | 安装包 | 主要变更 |
 | --- | --- | --- |
+| 0.9.113 | `LabelXTCForge_0.9.113_x64-setup.exe` | 俄语 / 印地语 / 孟加拉语 / 越南语补齐面板字典（各 1890 条）与 225 条 ZPL 命令说明；界面语言共 37 种 |
 | 0.9.112 | `LabelXTCForge_0.9.112_x64-setup.exe` | 去掉与画布视口条重复的缩放胶囊；依赖修复（calamine 0.39 修 RUSTSEC-2026-0628、pin-project-lite 0.2.19）；e2e / clippy / rustfmt / 许可清单门禁全绿 |
 | 0.9.110 | `LabelXTCForge_0.9.110_x64-setup.exe` | 界面语言扩到 15 种：简繁 / 英 / 日 / 韩 / 西 / 法 / 德 / 葡 / 土 / 阿 / 俄 / 印地 / 孟加拉 / 越南 |
 | 0.9.109 | `LabelXTCForge_0.9.109_x64-setup.exe` | 自绘界面（标题栏、Ribbon、菜单、状态栏、属性面板字体段）接入 5 语字典，设置里可切换语言 |
@@ -48,3 +49,4 @@ pnpm tauri build --bundles nsis     # 出安装包
 - 标签机：QR-588 系列（`50X40`、`100X70` 两个队列），TSPL 指令集，USB 直连
 - 办公打印机：HP Smart Tank 510（WSD + 原厂驱动双队列）
 - 设计目标「所见即所印」：画布用系统原字体渲染，打印不改字体
+

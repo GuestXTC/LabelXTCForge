@@ -21,7 +21,7 @@ LabelXTCForge 是一个可视化标签设计器，同时也是一个 ZPL 编辑�
 - 变量、CSV、Excel 和数据库批量。
 - GS1 与 EAN/UPC 内容构建器，带校验。
 - QR / Data Matrix / Aztec 内容构建器：网址、Wi-Fi、联系人、邮件、电话、短信、坐标，以及 QR 与 Data Matrix 上的 GS1 Digital Link。
-- 33 种界面语言，浅色 / 深色主题。
+- 37 种界面语言，浅色 / 深色主题。
 - 桌面端内置 MCP 服务，可接本地 AI 助手。
 
 ## 安装包下载
@@ -156,3 +156,4 @@ pnpm exec vitest run
 感谢您的赞助！如果这个定制版帮你省了事，可以扫码请作者喝杯咖啡。
 
 <img src="docs/sponsor-wechat.jpg" alt="微信支付赞赏码" width="260" />
+
