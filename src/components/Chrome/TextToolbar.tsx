@@ -10,6 +10,7 @@ import { useLabelStore, useCurrentObjects, currentPageLabel } from "../../store/
 import { fontSelectGroups } from "../Properties/fontSelectGroups";
 import { Select } from "../ui/Select";
 import { useT } from "../../hooks/useT";
+import { useSystemDirectoryFontGroup } from "../../hooks/useSystemDirectoryFontGroup";
 import { dotsToUnit, unitToMm, unitLabel } from "@zplab/core/lib/units";
 import { effectiveDpmm } from "@zplab/core/types/LabelConfig";
 import {
@@ -107,6 +108,7 @@ export function TextToolbar() {
     fontValue.startsWith("file:")
       ? [{ options: [{ value: fontValue, label: fontValue.slice(5) }] }]
       : [];
+  const systemDirGroup = useSystemDirectoryFontGroup();
 
   const heightValue = common(texts.map((o) => o.props.fontHeight));
   const boldValue = common(texts.map((o) => !!o.props.bold)) ?? false;
@@ -150,7 +152,7 @@ export function TextToolbar() {
         <Select
           aria-label="字体"
           value={fontValue}
-          groups={[{ options: [{ value: "", label: "默认字体" }] }, ...fontGroups, ...sysGroup, ...fileGroup]}
+          groups={[{ options: [{ value: "", label: "默认字体" }] }, ...fontGroups, ...sysGroup, ...fileGroup, ...systemDirGroup]}
           disabled={disabled}
           onChange={applyFont}
         />

@@ -48,9 +48,25 @@ const CURATED_BUNDLED: readonly { file: string; label: string }[] = [
 
 const LABELS_BY_FILE = new Map(CURATED_BUNDLED.map((c) => [c.file.toLowerCase(), c.label]));
 
-/** 下拉展示名：内置字体用中文名，其它（兜底系统字体）用字族名。 */
+/** 下拉展示名：内置字体用中文名，其它（系统字体）用字族名。 */
 export function fontDisplayName(f: SystemFont): string {
-  return LABELS_BY_FILE.get(f.file_name.toLowerCase()) ?? f.family;
+  return LABELS_BY_FILE.get(f.file_name.toLowerCase()) ?? fontFamilyLabel(f);
+}
+
+/** 系统字体的展示名：「字族 + 非 Regular 字重」。 */
+export function fontFamilyLabel(f: SystemFont): string {
+  const style = (f.style ?? '').replace(/^Normal\s+/, '').trim();
+  return style && style.toLowerCase() !== 'regular' ? `${f.family} ${style}` : f.family;
+}
+
+/**
+ * 本机 Windows Fonts 目录里可用的字体（排除随包内置的那批），
+ * 字体下拉最下面单独一组，用来临时借用系统里已装的字体。
+ * 注意这些字体只在本机有效，不能随标签发给别人。
+ */
+export async function directorySystemFonts(): Promise<SystemFont[]> {
+  const all = await usableSystemFonts();
+  return all.filter((f) => !f.bundled);
 }
 
 const FALLBACK_SYSTEM: readonly { family: string; file: string }[] = [

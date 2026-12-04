@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import type { ObjectTypeUi } from "./panelTypes";
 import { useT } from "../hooks/useT";
+import { useSystemDirectoryFontGroup } from "../hooks/useSystemDirectoryFontGroup";
 import { buttonCls, labelCls } from "../components/Properties/styles";
 import { useLabelStore } from "../store/labelStore";
 import { currentObjects, currentPageLabel } from "../store/labelStore.selectors";
@@ -42,6 +43,7 @@ export const textPanel: ObjectTypeUi<TextProps> = {
     );
 
     const fontGroups = fontSelectGroups(label, t, t.registry.text.useLabelDefault, undefined, p.fontId);
+    const systemDirGroup = useSystemDirectoryFontGroup();
     // 本机（Windows）已安装字体：选中即把字节送进字体缓存，画布与 PDF 立刻用它渲染。
     const [sysFonts, setSysFonts] = useState<SystemFont[]>([]);
     useEffect(() => {
@@ -90,7 +92,7 @@ export const textPanel: ObjectTypeUi<TextProps> = {
             <Select
               aria-label={t.registry.text.printerFont}
               value={fontValue}
-              groups={[...fontGroups, ...sysGroup, ...fileGroup]}
+              groups={[...fontGroups, ...sysGroup, ...fileGroup, ...systemDirGroup]}
               onChange={(v) => {
                 if (v.startsWith(SYSTEM_FONT_PREFIX)) {
                   const font = parseSystemFontValue(v, sysFonts);

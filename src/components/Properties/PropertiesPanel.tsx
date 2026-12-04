@@ -23,6 +23,7 @@ import {
 } from "@zplab/core/lib/units";
 import type { Unit } from "@zplab/core/lib/units";
 import { useT } from "../../hooks/useT";
+import { useSystemDirectoryFontGroup } from "../../hooks/useSystemDirectoryFontGroup";
 import { SectionCard, StaticSectionCard } from "./SectionCard";
 import { UnitNumberInput } from "./UnitNumberInput";
 import { FieldLabel } from "./ZplCmd";
@@ -591,6 +592,7 @@ function LabelConfigPanel({
   const sysMatch = unifiedKey.startsWith('file:')
     ? sysFonts.find((f) => f.file_name.toLowerCase() === unifiedKey.slice(5).toLowerCase())
     : undefined;
+  const systemDirGroup = useSystemDirectoryFontGroup();
   const sysGroup =
     sysFonts.length > 0
       ? [
@@ -771,7 +773,7 @@ function LabelConfigPanel({
           <Select
             aria-label="统一修改所有文字字体"
             value={unifiedValue}
-            groups={[...fontGroupsUnified, ...sysGroup, ...fileGroup]}
+            groups={[...fontGroupsUnified, ...sysGroup, ...fileGroup, ...systemDirGroup]}
             disabled={locked}
             onChange={applyFontEverywhere}
           />

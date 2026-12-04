@@ -5,7 +5,7 @@ vi.mock('./systemFonts', () => ({
 }));
 
 import { listSystemFonts } from './systemFonts';
-import { curatedSystemFonts, fontDisplayName } from './systemFontPick';
+import { curatedSystemFonts, directorySystemFonts, fontDisplayName } from './systemFontPick';
 
 const font = (family: string, style: string, file_name: string, bundled = false) => ({
   family,
@@ -35,22 +35,35 @@ describe('curatedSystemFonts', () => {
   it('有内置字体时只列内置的，并按固定字重顺序', async () => {
     vi.mocked(listSystemFonts).mockResolvedValue([
       font('Arial', 'Regular', 'arial.ttf'),
-      font('Noto Sans SC', 'Bold', 'NotoSansSC-Bold.otf', true),
-      font('Noto Sans SC', 'Regular', 'NotoSansSC-Regular.otf', true),
-      font('Noto Sans SC', 'Medium', 'NotoSansSC-Medium.otf', true),
+      font('Noto Sans SC', 'Bold', 'NotoSansSC-Bold.ttf', true),
+      font('Noto Sans SC', 'Regular', 'NotoSansSC-Regular.ttf', true),
+      font('Noto Sans SC', 'Medium', 'NotoSansSC-Medium.ttf', true),
       font('Smiley Sans', 'Oblique', 'SmileySans-Oblique.ttf', true),
     ] as never);
     const got = await curatedSystemFonts();
     expect(got.map((f) => f.file_name)).toEqual([
-      'NotoSansSC-Regular.otf',
-      'NotoSansSC-Medium.otf',
-      'NotoSansSC-Bold.otf',
+      'NotoSansSC-Regular.ttf',
+      'NotoSansSC-Medium.ttf',
+      'NotoSansSC-Bold.ttf',
       'SmileySans-Oblique.ttf',
     ]);
   });
 
   it('内置字体用中文名，其它用字族名', () => {
-    expect(fontDisplayName(font('Noto Sans SC', 'Medium', 'NotoSansSC-Medium.otf', true))).toBe('思源黑体 Medium');
+    expect(fontDisplayName(font('Noto Sans SC', 'Medium', 'NotoSansSC-Medium.ttf', true))).toBe('思源黑体 Medium');
     expect(fontDisplayName(font('Arial', 'Regular', 'arial.ttf'))).toBe('Arial');
+  });
+});
+
+describe('directorySystemFonts', () => {
+  it('只列本机 Fonts 目录的字体，排除随包内置的', async () => {
+    vi.mocked(listSystemFonts).mockResolvedValue([
+      font('Noto Sans SC', 'Bold', 'NotoSansSC-Bold.ttf', true),
+      font('Microsoft YaHei', 'Regular', 'msyh.ttc'),
+      font('Arial', 'Regular', 'arial.ttf'),
+      { ...font('Broken', 'Regular', 'broken.fon'), file_name: 'broken.fon' },
+    ] as never);
+    const got = await directorySystemFonts();
+    expect(got.map((f) => f.file_name)).toEqual(['arial.ttf', 'msyh.ttc']);
   });
 });
