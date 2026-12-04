@@ -24,13 +24,19 @@ LabelXTCForge 是一个可视化标签设计器，同时也是一个 ZPL 编辑�
 - 33 种界面语言，浅色 / 深色主题。
 - 桌面端内置 MCP 服务，可接本地 AI 助手。
 
-## 安装包
+## 安装包下载
 
-当前版本安装包放在 [`installers/`](installers/) 目录，版本说明见 [`VERSIONS.md`](VERSIONS.md)。为 Windows x64 的 NSIS 安装程序：
+当前版本 **0.9.112**（Windows x64，NSIS 安装程序）：
+
+- GitHub Releases（推荐）：<https://github.com/GuestXTC/LabelXTCForge/releases/latest>
+- 直链：<https://github.com/GuestXTC/LabelXTCForge/releases/download/v0.9.112/LabelXTCForge_0.9.112_x64-setup.exe>
+- Gitee 仓库：<https://gitee.com/GuestXTC/LabelXTCForge>（发行版页，包以 GitHub Releases 为准）
+
+版本说明见 [`VERSIONS.md`](VERSIONS.md)。
 
 ```powershell
 # 静默安装（覆盖升级）
-.\LabelXTCForge-定制版-0.9.1-x64-setup.exe /S
+.\LabelXTCForge_0.9.112_x64-setup.exe /S
 ```
 
 首次运行若被 SmartScreen 拦截，点「更多信息 → 仍要运行」即可（安装包未做签名）。
