@@ -17,8 +17,7 @@ import { StarGlyph } from './StarGlyph';
 import { buildFavoritesAddMenu, buildPaletteRowMenu } from './paletteActions';
 import { ContextMenu, type MenuSection } from '../ui/ContextMenu';
 import { useContextMenu } from '../../hooks/useContextMenu';
-import { resolveAddable, typeLabelFor, type AddableEntry } from '../../registry/palettePresets';
-import { getEntry } from '@zplab/core/registry';
+import { resolveAddable, type AddableEntry } from '../../registry/palettePresets';
 import { useT } from '../../hooks/useT';
 import { useLabelStore, currentPageLabel, selectEditorFrozen } from '../../store/labelStore';
 import { labelRectsDots, printableRectDots } from '@zplab/core/lib/objectBounds';
@@ -28,25 +27,7 @@ import { DragChip } from '../ui/DragChip';
 import { CollapsibleSection } from '../ui/CollapsibleSection';
 import { inputCls } from '../ui/formStyles';
 import { rowDragId, isRowDragId, ROW_PREFIX, CANVAS_DROPPABLE_ID, type PaletteDragData } from '../../dnd/types';
-import type { Translations } from '../../locales';
 import type { PaletteRow } from '../../store/slices/uiSlice';
-
-/** Curated category label for an entry's subtitle: reuses the registry/group
- *  labels; image reads as its own "Bild" though it shares the `shape` group. */
-function typeLabel(typeId: string, t: Translations): string {
-  switch (typeId) {
-    case 'shape': return t.palette.typeForm;
-    case 'code-1d': return t.palette.groupCode1d;
-    case 'code-2d': return t.palette.groupCode2d;
-    case 'legacy': return t.palette.groupLegacy;
-    default: return typeLabelFor(typeId, t);
-  }
-}
-
-function entryCategory(entry: AddableEntry, t: Translations): string {
-  if (entry.type === 'image') return typeLabel('image', t);
-  return typeLabel(getEntry(entry.type)?.group ?? entry.type, t);
-}
 
 /** Drop an entry centred on the visible (printable) label area, which ^LS can
  *  shift off the physical center (double-click / "no drag" path). In a row
@@ -157,10 +138,9 @@ function PinButton({ entryId }: { entryId: string }) {
 
 /** Browse/search row: whole row drags onto the canvas (no grip). Search results
  *  show a pin star (`pinnable`); flat browse stays bare. */
-function BrowseRow({ entry, dragId, cat, pinnable, onOpenMenu }: {
+function BrowseRow({ entry, dragId, pinnable, onOpenMenu }: {
   entry: AddableEntry;
   dragId: string;
-  cat?: string;
   pinnable?: boolean;
   onOpenMenu: (e: React.MouseEvent, entry: AddableEntry) => void;
 }) {
@@ -183,7 +163,6 @@ function BrowseRow({ entry, dragId, cat, pinnable, onOpenMenu }: {
       <IconSlot entry={entry} />
       <span className="flex w-full min-w-0 flex-col items-center leading-tight">
         <span className="w-full truncate text-[11px] text-text">{entry.label}</span>
-        {cat && <span className="w-full truncate font-mono text-[9px] text-muted">{cat}</span>}
       </span>
       {pinnable && <PinButton entryId={entry.id} />}
     </div>
@@ -234,7 +213,6 @@ function FavoriteRow({ row, index, editing, onOpenMenu }: {
         <IconSlot entry={entry} />
         <span className="flex w-full min-w-0 flex-col items-center leading-tight">
           <span className="w-full truncate text-[11px] text-text">{entry.label}</span>
-          <span className="w-full truncate font-mono text-[9px] text-muted">{entryCategory(entry, t)}</span>
         </span>
         {editing && (
           <button
@@ -369,7 +347,7 @@ export function ObjectPalette() {
               <p className="col-span-2 px-1 pb-0.5 font-mono text-[9px] text-muted">{t.palette.resultsFmt.replace('{n}', String(resultCount))}</p>
               {flatGroups.flatMap(({ key, entries }) =>
                 entries.map((e) => (
-                  <BrowseRow key={`${key}-${e.id}`} entry={e} dragId={`search-${key}-${e.id}`} cat={entryCategory(e, t)} pinnable onOpenMenu={openRowMenu} />
+                  <BrowseRow key={`${key}-${e.id}`} entry={e} dragId={`search-${key}-${e.id}`} pinnable onOpenMenu={openRowMenu} />
                 )),
               )}
             </div>
