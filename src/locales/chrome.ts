@@ -12,6 +12,30 @@
  */
 import { de, es, fr, pt, tr } from './chromeWorld';
 import { ar, bn, hi, ru, vi } from './chromeWorld2';
+import {
+  bg,
+  ca,
+  cs,
+  da,
+  el,
+  et,
+  fa,
+  fi,
+  he,
+  hr,
+  hu,
+  it,
+  lt,
+  lv,
+  nl,
+  no,
+  pl,
+  ro,
+  sk,
+  sl,
+  sr,
+  sv,
+} from './chromeWorld3';
 
 export interface ChromeStrings {
   // menu dropdown
@@ -608,13 +632,34 @@ const dictionaries: Record<string, ChromeStrings> & { en: ChromeStrings } = {
   hi,
   bn,
   vi,
+  bg,
+  ca,
+  cs,
+  da,
+  el,
+  et,
+  fa,
+  fi,
+  he,
+  hr,
+  hu,
+  it,
+  lt,
+  lv,
+  nl,
+  no,
+  pl,
+  ro,
+  sk,
+  sl,
+  sr,
+  sv,
 };
 
 /** Languages the settings picker offers: every locale that ships a full panel
- *  dictionary in `locales/index.ts`. The hand-written chrome (title bar, menu,
- *  ribbon, status bar) is translated for the languages in `dictionaries`;
- *  the rest read the English chrome until their block is filled in, so a
- *  picked language never shows a half-Chinese window. */
+ *  dictionary in `locales/index.ts`. Each of them also has a hand-written
+ *  chrome block in `dictionaries` (chromeWorld / chromeWorld2 / chromeWorld3),
+ *  so picking a language repaints the whole window — panels and chrome. */
 export const CHROME_LOCALES = [
   'zh-hans',
   'zh-hant',
