@@ -610,24 +610,48 @@ const dictionaries: Record<string, ChromeStrings> & { en: ChromeStrings } = {
   vi,
 };
 
-/** Languages the settings picker offers. Content panels come from the locale
- *  dictionaries in `locales/index.ts`; every code below has one, so the chrome
- *  and the panels switch together. */
+/** Languages the settings picker offers: every locale that ships a full panel
+ *  dictionary in `locales/index.ts`. The hand-written chrome (title bar, menu,
+ *  ribbon, status bar) is translated for the languages in `dictionaries`;
+ *  the rest read the English chrome until their block is filled in, so a
+ *  picked language never shows a half-Chinese window. */
 export const CHROME_LOCALES = [
   'zh-hans',
   'zh-hant',
   'en',
   'ja',
   'ko',
-  'es',
-  'fr',
-  'de',
-  'pt',
-  'tr',
   'ar',
-  'ru',
-  'hi',
+  'bg',
   'bn',
+  'ca',
+  'cs',
+  'da',
+  'de',
+  'el',
+  'es',
+  'et',
+  'fa',
+  'fi',
+  'fr',
+  'he',
+  'hi',
+  'hr',
+  'hu',
+  'it',
+  'lt',
+  'lv',
+  'nl',
+  'no',
+  'pl',
+  'pt',
+  'ro',
+  'ru',
+  'sk',
+  'sl',
+  'sr',
+  'sv',
+  'tr',
   'vi',
 ] as const;
 export type ChromeLocale = (typeof CHROME_LOCALES)[number];
@@ -644,22 +668,44 @@ export function chromeLocaleOptions(): { value: ChromeLocale; label: string }[] 
     { value: 'en', label: 'English' },
     { value: 'ja', label: '日本語' },
     { value: 'ko', label: '한국어' },
-    { value: 'es', label: 'Español' },
-    { value: 'fr', label: 'Français' },
-    { value: 'de', label: 'Deutsch' },
-    { value: 'pt', label: 'Português' },
-    { value: 'tr', label: 'Türkçe' },
     { value: 'ar', label: 'العربية' },
-    { value: 'ru', label: 'Русский' },
-    { value: 'hi', label: 'हिन्दी' },
+    { value: 'bg', label: 'Български' },
     { value: 'bn', label: 'বাংলা' },
+    { value: 'ca', label: 'Català' },
+    { value: 'cs', label: 'Čeština' },
+    { value: 'da', label: 'Dansk' },
+    { value: 'de', label: 'Deutsch' },
+    { value: 'el', label: 'Ελληνικά' },
+    { value: 'es', label: 'Español' },
+    { value: 'et', label: 'Eesti' },
+    { value: 'fa', label: 'فارسی' },
+    { value: 'fi', label: 'Suomi' },
+    { value: 'fr', label: 'Français' },
+    { value: 'he', label: 'עברית' },
+    { value: 'hi', label: 'हिन्दी' },
+    { value: 'hr', label: 'Hrvatski' },
+    { value: 'hu', label: 'Magyar' },
+    { value: 'it', label: 'Italiano' },
+    { value: 'lt', label: 'Lietuvių' },
+    { value: 'lv', label: 'Latviešu' },
+    { value: 'nl', label: 'Nederlands' },
+    { value: 'no', label: 'Norsk' },
+    { value: 'pl', label: 'Polski' },
+    { value: 'pt', label: 'Português' },
+    { value: 'ro', label: 'Română' },
+    { value: 'ru', label: 'Русский' },
+    { value: 'sk', label: 'Slovenčina' },
+    { value: 'sl', label: 'Slovenščina' },
+    { value: 'sr', label: 'Srpski' },
+    { value: 'sv', label: 'Svenska' },
+    { value: 'tr', label: 'Türkçe' },
     { value: 'vi', label: 'Tiếng Việt' },
   ];
 }
 
-/** Chrome strings for a store locale; unknown languages read English rather
- *  than a half-Chinese window. */
+/** Chrome strings for a store locale. Languages without a hand-written block
+ *  read the English chrome rather than a half-Chinese one; their panels are
+ *  still fully translated by the locale dictionaries. */
 export function chromeStringsFor(locale: string): ChromeStrings {
-  if (isChromeLocale(locale)) return dictionaries[locale] ?? en;
-  return en;
+  return dictionaries[locale] ?? en;
 }

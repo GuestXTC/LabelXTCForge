@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LOCALE_CODES } from ".";
 import {
   CHROME_LOCALES,
   chromeLocaleOptions,
@@ -32,14 +33,15 @@ describe("chrome strings", () => {
   });
 
   it("falls back to English for a language the chrome does not ship", () => {
-    expect(isChromeLocale("it")).toBe(false);
-    expect(chromeStringsFor("it")).toBe(chromeStringsFor("en"));
+    expect(isChromeLocale("de-DE")).toBe(false);
+    expect(chromeStringsFor("de-DE")).toBe(chromeStringsFor("en"));
   });
 
-  it("offers the settings picker only fully translated languages", () => {
+  it("offers every language that has a panel dictionary", () => {
     const offered = chromeLocaleOptions().map((o) => o.value);
     expect(offered).toEqual([...CHROME_LOCALES]);
     expect(offered).toContain("zh-hans");
     expect(offered).toContain("en");
+    expect([...offered].sort()).toEqual([...LOCALE_CODES].sort());
   });
 });
