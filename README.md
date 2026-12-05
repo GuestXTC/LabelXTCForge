@@ -39,7 +39,21 @@ LabelXTCForge 是一个可视化标签设计器，同时也是一个 ZPL 编辑�
 .\LabelXTCForge_0.9.112_x64-setup.exe /S
 ```
 
-首次运行若被 SmartScreen 拦截，点「更多信息 → 仍要运行」即可（安装包未做签名）。
+首次运行若被 SmartScreen 拦截，点「更多信息 → 仍要运行」即可（当前发布的安装包尚未做代码签名）。
+
+## 代码签名策略
+
+Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+
+Windows 安装包由 SignPath Foundation 提供免费代码签名。只有在本仓库的 GitHub Actions（GitHub 托管 runner）上构建、并由同一次运行产出的安装包才会被提交签名；每一次签名请求都要人工审批。
+
+- **维护者 / 提交者**：GuestXTC（[@GuestXTC](https://github.com/GuestXTC)）— 负责构建、测试并提交签名请求。
+- **审批人**：GuestXTC — 在 SignPath 后台逐条人工审批或拒绝签名请求。
+- **构建系统**：GitHub Actions，`windows-latest` 托管 runner；产物先 `upload-artifact`，再由独立的签名 job 取回签名。
+- **签名策略**：正式发布使用 `release-signing`（需人工审批）；试签使用 `test-signing`。
+- **产物流向**：未签名安装包 → workflow artifact → SignPath 签名 → 校验 → 只有签名后的安装包才会挂到 Release / 提供下载。
+- **本地与内网构建**：不经过 SignPath，用 `scripts/sign-windows.ps1` 做自签名；目标机器需把 `LabelXTCForge-selfsigned.cer` 导入「受信任的根证书颁发机构」才会显示发布者。
+- **集成细节**：见 [`docs/code-signing.md`](docs/code-signing.md)。
 
 ## 快速上手
 
