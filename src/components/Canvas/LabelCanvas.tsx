@@ -713,6 +713,12 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   const multiResizeProxyRef = useRef<Konva.Rect>(null);
   // Movable group sub-outlines share one drag offset.
   const subOutlineGroupRef = useRef<Konva.Group>(null);
+  // The copies of the objects being dragged share the same offset, so they follow the drag.
+  const movingCopiesRef = useRef(new Set<Konva.Group>());
+  const trackMovingCopy = (node: Konva.Group) => {
+    movingCopiesRef.current.add(node);
+    return () => void movingCopiesRef.current.delete(node);
+  };
   const isMultiFrame = attachableIds.length > 1;
   // One selected group = solid frame (persistent); several picks = dashed (ad-hoc).
   const isMultiSelection = selectedIds.length > 1;
@@ -915,6 +921,8 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
       }
       // Movable sub-outlines follow the drag (reset to 0 on end).
       subOutlineGroupRef.current?.position({ x: dx, y: dy });
+      // The copies of a repeating object follow its drag, before the model catches up.
+      for (const copy of movingCopiesRef.current) copy.position({ x: dx, y: dy });
       // Shared clamp/flip policy; measure the bar lazily since a drag that selects
       // a new object renders it only after selectObject (absent at drag start).
       const bar = actionBarRef.current;
@@ -1805,7 +1813,8 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
               ) : (
                 renderedLeaves.map((obj) => {
                   // 跨排副本：点它选中的是它复制的那张对象。
-                  if (repeatCopySource(obj.id) !== null) {
+                  const copyOf = repeatCopySource(obj.id);
+                  if (copyOf !== null) {
                     return (
                       <RepeatCopy
                         key={obj.id}
@@ -1814,6 +1823,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
                         dpmm={effDpmm}
                         offsetX={objectsOffsetX}
                         offsetY={labelOffsetY}
+                        movingRef={movableSelIds.includes(copyOf) ? trackMovingCopy : undefined}
                         onSelect={(add) => {
                           const source = selectionTargetId(objects, designIdOf(obj.id));
                           if (add) toggleSelectObject(source);
