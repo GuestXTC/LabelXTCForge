@@ -1725,6 +1725,8 @@ const sr = {
     nameLabel: 'Назив',
     fnLabel: 'Утор',
     defaultLabel: 'Подразумевано',
+    promptLabel: 'Упит при штампању',
+    askedAtPrint: 'тражи се при штампању',
     noBindings: 'некоришћено',
     confirmDelete: 'Обриши',
     cancel: 'Откажи',

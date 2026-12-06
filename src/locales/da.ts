@@ -1725,6 +1725,8 @@ const da = {
     nameLabel: 'Navn',
     fnLabel: 'Slot',
     defaultLabel: 'Standard',
+    promptLabel: 'Prompt ved udskrivning',
+    askedAtPrint: 'spørges ved udskrivning',
     noBindings: 'ubrugt',
     confirmDelete: 'Slet',
     cancel: 'Annuller',

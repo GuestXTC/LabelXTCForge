@@ -1725,6 +1725,8 @@ const pt = {
     nameLabel: 'Nome',
     fnLabel: 'Slot',
     defaultLabel: 'Padrão',
+    promptLabel: 'Texto de pedido ao imprimir',
+    askedAtPrint: 'pedida ao imprimir',
     noBindings: 'sem uso',
     confirmDelete: 'Excluir',
     cancel: 'Cancelar',

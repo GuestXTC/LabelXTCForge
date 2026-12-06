@@ -1725,6 +1725,8 @@ const ja = {
     nameLabel: '名前',
     fnLabel: 'スロット',
     defaultLabel: 'デフォルト',
+    promptLabel: '印刷時のプロンプト',
+    askedAtPrint: '印刷時に入力',
     noBindings: '未使用',
     confirmDelete: '削除',
     cancel: 'キャンセル',

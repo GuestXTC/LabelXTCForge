@@ -38,6 +38,7 @@ import {
   type VariableSource,
 } from '@zplab/core/lib/variableBinding';
 import { countBindings } from '@zplab/core/lib/variableField';
+import { PROMPT_MAX_LENGTH } from '@zplab/core/types/Variable';
 import { VariableSourceBadge } from './VariableSourceBadge';
 
 export function VariablesPanel() {
@@ -398,6 +399,7 @@ export function VariablesPanel() {
                 onChangeDefault={(defaultValue) =>
                   tryUpdate(entry.id, { defaultValue }, '')
                 }
+                onChangePrompt={(prompt) => tryUpdate(entry.id, { prompt }, '')}
                 onRequestDelete={() => setPendingDelete(entry)}
                 onDirtyChange={() =>
                   setRowError((prev) => {
@@ -494,6 +496,8 @@ interface RowProps {
   onChangeName: (next: string) => void;
   onChangeFnNumber: (next: number) => void;
   onChangeDefault: (next: string) => void;
+  /** 打印时提示取值的一句话；空串表示打印时不再询问。 */
+  onChangePrompt: (next: string) => void;
   onRequestDelete: () => void;
   /** Called when any input value diverges from the committed value so
    *  the panel can clear a stale rowError. Without this a duplicate-
@@ -513,6 +517,7 @@ function VariableRow({
   onChangeName,
   onChangeFnNumber,
   onChangeDefault,
+  onChangePrompt,
   onRequestDelete,
   onDirtyChange,
   disabled,
@@ -523,6 +528,8 @@ function VariableRow({
   const [name, setName] = useState(variable.name);
   const [fn, setFn] = useState(String(variable.fnNumber));
   const [def, setDef] = useState(variable.defaultValue);
+  const [prompt, setPrompt] = useState(variable.prompt ?? '');
+  const asked = (variable.prompt ?? '') !== '';
   // Render-time adjust (the React derived-state pattern): an external store
   // update to this id (undo, file load, MCP push) must flow back into the
   // mirror, or a later blur would write the stale values over it.
@@ -532,6 +539,7 @@ function VariableRow({
     setName(variable.name);
     setFn(String(variable.fnNumber));
     setDef(variable.defaultValue);
+    setPrompt(variable.prompt ?? '');
   }
 
   const commitName = () => {
@@ -555,6 +563,14 @@ function VariableRow({
   const commitDef = () => {
     if (def === variable.defaultValue) return;
     onChangeDefault(def);
+  };
+
+  const commitPrompt = () => {
+    if (prompt === (variable.prompt ?? '')) {
+      setPrompt(variable.prompt ?? '');
+      return;
+    }
+    onChangePrompt(prompt);
   };
 
   return (
@@ -615,6 +631,19 @@ function VariableRow({
         onChange={(e: ChangeEvent<HTMLInputElement>) => setDef(e.target.value)}
         onBlur={commitDef}
       />
+      <input
+        className={inputCls}
+        aria-label={tv.promptLabel}
+        disabled={disabled}
+        placeholder={tv.promptLabel}
+        maxLength={PROMPT_MAX_LENGTH}
+        value={prompt}
+        onChange={(e: ChangeEvent<HTMLInputElement>) => {
+          setPrompt(e.target.value);
+          onDirtyChange();
+        }}
+        onBlur={commitPrompt}
+      />
       <div className="flex justify-between items-center font-mono text-[9px] uppercase tracking-wider text-muted gap-2">
         <span className={bindings === 0 ? 'opacity-60' : undefined}>
           {bindings === 0
@@ -631,6 +660,7 @@ function VariableRow({
               {tv.inheritsLengthFmt.replace('{n}', String(def.length))}
             </span>
           </Tooltip>
+          {asked && <span className="text-indigo">{tv.askedAtPrint}</span>}
           {/* getVariableSource returns 'default' when there is no dataset, so
               this hides the redundant default badge when nothing is loaded. */}
           {error ? (

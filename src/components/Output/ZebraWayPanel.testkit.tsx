@@ -15,7 +15,7 @@ const FACTS: OutputFacts = {
 };
 
 /** The dialog owns the device lists, so the panel under test gets them from the same hook. */
-export function WayPanel({ way, zpl, query = queryFacts() }: { way: PrintTransport; zpl: () => string; query?: DocumentQueryFacts }) {
+export function WayPanel({ way, zpl, query = queryFacts(), onStarted }: { way: PrintTransport; zpl: () => string; query?: DocumentQueryFacts; onStarted?: () => void }) {
   const ways = usePrintWays("label", FACTS);
-  return <ZebraWayPanel way={way} zpl={zpl} devices={ways.devices} query={query} />;
+  return <ZebraWayPanel way={way} zpl={zpl} devices={ways.devices} query={query} onStarted={onStarted} />;
 }

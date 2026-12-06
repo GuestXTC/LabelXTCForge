@@ -1725,6 +1725,8 @@ const sv = {
     nameLabel: 'Namn',
     fnLabel: 'Plats',
     defaultLabel: 'Standard',
+    promptLabel: 'Ledtext vid utskrift',
+    askedAtPrint: 'efterfrågas vid utskrift',
     noBindings: 'oanvänd',
     confirmDelete: 'Ta bort',
     cancel: 'Avbryt',

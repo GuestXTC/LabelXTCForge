@@ -14,6 +14,11 @@ function rejectPattern(spec: ContentSpec): RegExp {
   return re;
 }
 
+/** True when a barcode field would print its sample bars instead of a value. */
+export function isBlankBarcodeContent(content: string | undefined): boolean {
+  return (content ?? "") === "";
+}
+
 /** True when `text` contains a character outside the spec's charset. */
 export function violatesCharset(text: string, spec: ContentSpec): boolean {
   const re = rejectPattern(spec);

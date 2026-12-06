@@ -1725,6 +1725,8 @@ const nl = {
     nameLabel: 'Naam',
     fnLabel: 'Slot',
     defaultLabel: 'Standaard',
+    promptLabel: 'Vraagtekst bij afdrukken',
+    askedAtPrint: 'gevraagd bij afdrukken',
     noBindings: 'ongebruikt',
     confirmDelete: 'Verwijderen',
     cancel: 'Annuleren',

@@ -1,4 +1,4 @@
-import { useLabelStore, selectRenderVariables, selectRenderDesignLabel, selectRenderColumnMapping, selectRenderDataset } from "./labelStore";
+import { useLabelStore, selectRenderVariables, selectRenderPrintVariables, selectRenderDesignLabel, selectRenderColumnMapping, selectRenderDataset } from "./labelStore";
 import {
   buildActiveRow,
   clockCtxFromLabel,
@@ -9,7 +9,10 @@ import {
 import type { Variable } from "@zplab/core/types/Variable";
 
 export interface PreviewBinding {
+  /** 打印时取值生效后的变量：画布看到的与真正发出去的一致。 */
   variables: readonly Variable[];
+  /** 设计里的变量，取值表单按它判断默认值是否还站得住。 */
+  designVariables: readonly Variable[];
   /** Active dataset row, or null without a dataset/mapping. */
   active: ActiveRow | null;
   /** Label-level ^SO2/^SO3 clock offsets. */
@@ -24,7 +27,8 @@ export interface PreviewBinding {
  *  canvas, preflight) derives the same binding context from the store here
  *  instead of assembling variables/dataset/clock ad hoc per call site. */
 export function usePreviewBinding(): PreviewBinding {
-  const variables = useLabelStore(selectRenderVariables);
+  const designVariables = useLabelStore(selectRenderVariables);
+  const variables = useLabelStore(selectRenderPrintVariables);
   const dataset = useLabelStore(selectRenderDataset);
   const columnMapping = useLabelStore(selectRenderColumnMapping);
   const label = useLabelStore(selectRenderDesignLabel);
@@ -32,8 +36,9 @@ export function usePreviewBinding(): PreviewBinding {
   const clock = clockCtxFromLabel(label);
   return {
     variables,
+    designVariables,
     active,
     clock,
-    resolveDefaults: (content, opts) => resolveContentPreview(content, variables, clock, opts),
+    resolveDefaults: (content, opts) => resolveContentPreview(content, designVariables, clock, opts),
   };
 }

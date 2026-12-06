@@ -1725,6 +1725,8 @@ const ro = {
     nameLabel: 'Nume',
     fnLabel: 'Slot',
     defaultLabel: 'Implicit',
+    promptLabel: 'Text de solicitare la tipărire',
+    askedAtPrint: 'cerută la tipărire',
     noBindings: 'neutilizată',
     confirmDelete: 'Șterge',
     cancel: 'Anulează',

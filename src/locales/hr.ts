@@ -1725,6 +1725,8 @@ const hr = {
     nameLabel: 'Naziv',
     fnLabel: 'Utor',
     defaultLabel: 'Zadano',
+    promptLabel: 'Upit pri ispisu',
+    askedAtPrint: 'traži se pri ispisu',
     noBindings: 'neiskorišteno',
     confirmDelete: 'Izbriši',
     cancel: 'Odustani',

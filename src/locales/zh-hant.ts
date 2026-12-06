@@ -1725,6 +1725,8 @@ const zhHant = {
     nameLabel: '名稱',
     fnLabel: '槽位',
     defaultLabel: '預設值',
+    promptLabel: '列印時的提示文字',
+    askedAtPrint: '列印時詢問',
     noBindings: '未使用',
     confirmDelete: '刪除',
     cancel: '取消',

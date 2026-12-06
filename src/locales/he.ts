@@ -1725,6 +1725,8 @@ const he = {
     nameLabel: 'שם',
     fnLabel: 'חריץ',
     defaultLabel: 'ברירת מחדל',
+    promptLabel: 'טקסט בקשה בהדפסה',
+    askedAtPrint: 'נשאל בהדפסה',
     noBindings: 'לא בשימוש',
     confirmDelete: 'מחק',
     cancel: 'ביטול',

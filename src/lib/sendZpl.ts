@@ -3,6 +3,7 @@ import { zplForExport } from "@zplab/core/lib/zplLabelMeta";
 import {
   currentObjects,
   currentPageLabel,
+  printDocumentOf,
   selectBatchInputs,
   selectKeepExportMetadata,
   type LabelState,
@@ -13,11 +14,13 @@ import {
  *  `sampleRows` caps the recall blocks for a caller that reads the commands and not the data. */
 export function sendZpl(s: LabelState, sampleRows?: number): string {
   const batch = selectBatchInputs(s);
-  if (!batch) return zplForExport(generateMultiPageZPL(s.label, s.pages, s.variables), selectKeepExportMetadata(s));
+  // 打印时输入的值随文档一起生效：它们只在默认值未变时有效。
+  const { variables, pages } = printDocumentOf(s);
+  if (!batch) return zplForExport(generateMultiPageZPL(s.label, pages, variables), selectKeepExportMetadata(s));
   const dataset =
     sampleRows === undefined ? batch.dataset : { ...batch.dataset, rows: batch.dataset.rows.slice(0, sampleRows) };
   return zplForExport(
-    generateBatchZpl(currentPageLabel(s), currentObjects(s), s.variables, dataset, batch.mapping),
+    generateBatchZpl(currentPageLabel(s), currentObjects(s), variables, dataset, batch.mapping),
     selectKeepExportMetadata(s),
   );
 }

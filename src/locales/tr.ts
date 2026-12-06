@@ -1725,6 +1725,8 @@ const tr = {
     nameLabel: 'Ad',
     fnLabel: 'Yuva',
     defaultLabel: 'Varsayılan',
+    promptLabel: 'Yazdırma istemi',
+    askedAtPrint: 'yazdırırken sorulur',
     noBindings: 'kullanılmıyor',
     confirmDelete: 'Sil',
     cancel: 'İptal',

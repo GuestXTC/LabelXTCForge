@@ -94,6 +94,8 @@ export {
   selectSourceDocumentState,
   sourceApplyRowReplacement,
   selectRenderDataset,
+  selectRenderPrintVariables,
+  printDocumentOf,
   selectHasPerLabelOverrides,
   selectBatchInputs,
   selectCanBatchExport,

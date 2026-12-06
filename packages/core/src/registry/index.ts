@@ -140,14 +140,25 @@ export function getEntry(type: string): (typeof ObjectRegistry)[LeafType] | unde
  *  Only text and 1D barcodes carry a counter; a 2D symbol holds its payload verbatim.
  *  GS1 carriers keep their content verbatim (an alnum seed filter would eat the
  *  >8 FNC1), and a template seed is left for the generator to resolve. */
-function rowSeedOf(leaf: LeafObject): string | undefined {
-  const entry = getEntry(leaf.type);
+function serialSeedOf(type: string, props: { content?: unknown; serial?: unknown; gs1?: unknown }): string | undefined {
+  const entry = getEntry(type);
   if (!entry || entry.serialisable === false) return undefined;
-  if (leaf.type !== "text" && !BARCODE_1D_TYPES.has(leaf.type)) return undefined;
-  const props = leaf.props as { content?: unknown; serial?: unknown; gs1?: unknown };
+  if (type !== "text" && !BARCODE_1D_TYPES.has(type)) return undefined;
   if (typeof props.content !== "string" || !props.serial || props.gs1) return undefined;
   if (hasTemplateMarkers(props.content)) return undefined;
-  return serialSeed(props.content, resolveContentSpec(entry.contentSpec, leaf.props));
+  return serialSeed(props.content, resolveContentSpec(entry.contentSpec, props));
+}
+
+function rowSeedOf(leaf: LeafObject): string | undefined {
+  return serialSeedOf(leaf.type, leaf.props as { content?: unknown; serial?: unknown; gs1?: unknown });
+}
+
+/** The object with its content as the printer first emits it: a counter starts at its seed. */
+export function asEmitted<T extends { type: string; props?: object }>(obj: T): T {
+  const props = obj.props as { content?: unknown } | undefined;
+  if (typeof props?.content !== "string") return obj;
+  const seed = serialSeedOf(obj.type, props);
+  return seed === undefined || seed === props.content ? obj : { ...obj, props: { ...props, content: seed } };
 }
 
 /** The props of a leaf on one label of a row, a counter counting on from the first label. */

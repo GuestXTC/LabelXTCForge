@@ -1725,6 +1725,8 @@ const lv = {
     nameLabel: 'Nosaukums',
     fnLabel: 'Slots',
     defaultLabel: 'Noklusējums',
+    promptLabel: 'Uzvedne drukājot',
+    askedAtPrint: 'jautā drukājot',
     noBindings: 'neizmantots',
     confirmDelete: 'Dzēst',
     cancel: 'Atcelt',

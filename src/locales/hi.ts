@@ -1796,6 +1796,8 @@ const hi = {
     nameLabel: 'नाम',
     fnLabel: 'स्लॉट',
     defaultLabel: 'डिफ़ॉल्ट',
+    promptLabel: 'प्रिंट के समय संकेत',
+    askedAtPrint: 'प्रिंट पर पूछा जाता है',
     noBindings: 'अप्रयुक्त',
     confirmDelete: 'हटाएँ',
     cancel: 'रद्द करें',

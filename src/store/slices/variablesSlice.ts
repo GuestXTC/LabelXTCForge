@@ -5,6 +5,8 @@ import {
   isValidVariableName,
   stripMarkerDelimiters,
   isUsableSlot,
+  isRefusedPrompt,
+  withPrompt,
   type Variable,
   type VariableInput,
 } from '@zplab/core/types/Variable';
@@ -47,6 +49,7 @@ export const createVariablesSlice: StateCreator<LabelState, [], [], VariablesSli
     const trimmedName = input.name.trim();
     if (!isValidVariableName(trimmedName)) return null;
     if (state.variables.some((v) => v.name === trimmedName)) return null;
+    if (isRefusedPrompt(input.prompt)) return null;
 
     let fnNumber: number;
     if (input.fnNumber !== undefined) {
@@ -59,16 +62,19 @@ export const createVariablesSlice: StateCreator<LabelState, [], [], VariablesSli
       fnNumber = next;
     }
 
-    const variable: Variable = {
-      id: newId(),
-      name: trimmedName,
-      fnNumber,
-      // A default is a literal fallback; strip marker delimiters so it can't
-      // smuggle a nested «marker» that preview resolves but single-bind export
-      // emits verbatim (silent preview/export drift).
-      defaultValue: stripMarkerDelimiters(input.defaultValue ?? ''),
-      ...(input.comment !== undefined ? { comment: input.comment } : {}),
-    };
+    const variable: Variable = withPrompt(
+      {
+        id: newId(),
+        name: trimmedName,
+        fnNumber,
+        // A default is a literal fallback; strip marker delimiters so it can't
+        // smuggle a nested «marker» that preview resolves but single-bind export
+        // emits verbatim (silent preview/export drift).
+        defaultValue: stripMarkerDelimiters(input.defaultValue ?? ''),
+        ...(input.comment !== undefined ? { comment: input.comment } : {}),
+      },
+      input.prompt ?? '',
+    );
     set((s) => ({ variables: [...s.variables, variable] }));
     return variable.id;
   },
@@ -90,6 +96,7 @@ export const createVariablesSlice: StateCreator<LabelState, [], [], VariablesSli
         if (!isUsableSlot(changes.fnNumber)) return {};
         if (state.variables.some((v) => v.id !== id && v.fnNumber === changes.fnNumber)) return {};
       }
+      if (isRefusedPrompt(changes.prompt)) return {};
       // A default is a literal fallback: strip marker delimiters so it can't
       // carry a nested «marker» (preview would resolve it, single-bind export
       // emits it verbatim).
@@ -97,8 +104,10 @@ export const createVariablesSlice: StateCreator<LabelState, [], [], VariablesSli
         patched = { ...patched, defaultValue: stripMarkerDelimiters(changes.defaultValue) };
       }
 
+      const edited = { ...existing, ...patched };
+      const replacement = changes.prompt !== undefined ? withPrompt(edited, changes.prompt) : edited;
       const next: Partial<LabelState> = {
-        variables: state.variables.map((v) => (v.id === id ? { ...v, ...patched } : v)),
+        variables: state.variables.map((v) => (v.id === id ? replacement : v)),
       };
       let pages = state.pages;
       // Rename ripple: every `«oldName»` marker in any object's content

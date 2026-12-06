@@ -1,6 +1,7 @@
 import { walkObjects, type LabelObject } from "../types/Group";
 import type { LabelObjectBase } from "../types/LabelObject";
-import { SINGLE_MARKER_RE, type Variable } from "../types/Variable";
+import { SINGLE_MARKER_RE, baseVariableOf, type PrintedVariable, type Variable } from "../types/Variable";
+import type { PreflightFinding } from "./preflight";
 import { getObjectStringContent } from "./variableBinding";
 import { extractTemplateRefs } from "./fnTemplate";
 import { extractClockTokens } from "./fcTemplate";
@@ -110,6 +111,24 @@ export function fieldVariableRefs(
   return cls.kind === "single" ? [cls.variable] : cls.kind === "template" ? cls.refs : [];
 }
 
+/** Findings grouped under the variable each field they hit references. */
+export function findingsByVariable(
+  findings: readonly PreflightFinding[],
+  leaves: readonly LabelObject[],
+  variables: readonly PrintedVariable[],
+): Map<string, PreflightFinding[]> {
+  const byObject = new Map(leaves.map((leaf) => [leaf.id, leaf]));
+  const out = new Map<string, PreflightFinding[]>();
+  for (const finding of findings) {
+    const leaf = byObject.get(finding.objectId);
+    for (const v of leaf ? fieldVariableRefs(leaf, variables) : []) {
+      const id = baseVariableOf(v).id;
+      out.set(id, [...(out.get(id) ?? []), finding]);
+    }
+  }
+  return out;
+}
+
 /** Walk every page (groups too) and tally how many fields reference each
  *  variable via inline `«name»` markers in their content (single-bind is the
  *  lone-marker case). Returns a Map keyed by variable.id. Variables with no
@@ -141,8 +160,7 @@ export function countBindings(
 }
 
 /** Token counts for the disclosure header ("2× ^FN · 1× ^FC"). Single-bind is
- *  the lone-marker case, so the generic content scan already yields fn=1. */
-export function fieldTokenSummary(
+ *  the lone-marker case, so the generic content scan already yields fn=1. */export function fieldTokenSummary(
   obj: LabelObject,
   variables: readonly Variable[],
 ): { fn: number; fc: number } {

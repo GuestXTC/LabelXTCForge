@@ -1725,6 +1725,8 @@ const cs = {
     nameLabel: 'Název',
     fnLabel: 'Slot',
     defaultLabel: 'Výchozí',
+    promptLabel: 'Výzva při tisku',
+    askedAtPrint: 'zadává se při tisku',
     noBindings: 'nepoužito',
     confirmDelete: 'Smazat',
     cancel: 'Zrušit',

@@ -1725,6 +1725,8 @@ const no = {
     nameLabel: 'Navn',
     fnLabel: 'Plass',
     defaultLabel: 'Standard',
+    promptLabel: 'Ledetekst ved utskrift',
+    askedAtPrint: 'spørres ved utskrift',
     noBindings: 'ubrukt',
     confirmDelete: 'Slett',
     cancel: 'Avbryt',

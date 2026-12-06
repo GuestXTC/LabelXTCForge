@@ -1725,6 +1725,8 @@ const it = {
     nameLabel: 'Nome',
     fnLabel: 'Slot',
     defaultLabel: 'Predefinito',
+    promptLabel: 'Testo di richiesta in stampa',
+    askedAtPrint: 'chiesta in stampa',
     noBindings: 'non usata',
     confirmDelete: 'Elimina',
     cancel: 'Annulla',

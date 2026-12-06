@@ -1725,6 +1725,8 @@ const et = {
     nameLabel: 'Nimi',
     fnLabel: 'Pesa',
     defaultLabel: 'Vaikimisi',
+    promptLabel: 'Viip printimisel',
+    askedAtPrint: 'küsitakse printimisel',
     noBindings: 'kasutamata',
     confirmDelete: 'Kustuta',
     cancel: 'Tühista',

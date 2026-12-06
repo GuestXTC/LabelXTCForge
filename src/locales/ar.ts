@@ -1725,6 +1725,8 @@ const ar = {
     nameLabel: 'الاسم',
     fnLabel: 'الفتحة',
     defaultLabel: 'الافتراضي',
+    promptLabel: 'نص الطلب عند الطباعة',
+    askedAtPrint: 'يُطلب عند الطباعة',
     noBindings: 'غير مستخدم',
     confirmDelete: 'حذف',
     cancel: 'إلغاء',

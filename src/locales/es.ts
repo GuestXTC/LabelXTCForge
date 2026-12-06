@@ -1725,6 +1725,8 @@ const es = {
     nameLabel: 'Nombre',
     fnLabel: 'Ranura',
     defaultLabel: 'Predeterminado',
+    promptLabel: 'Texto de solicitud al imprimir',
+    askedAtPrint: 'se pide al imprimir',
     noBindings: 'sin uso',
     confirmDelete: 'Eliminar',
     cancel: 'Cancelar',

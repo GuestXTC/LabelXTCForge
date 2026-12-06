@@ -1725,6 +1725,8 @@ const fi = {
     nameLabel: 'Nimi',
     fnLabel: 'Paikka',
     defaultLabel: 'Oletus',
+    promptLabel: 'Kehote tulostettaessa',
+    askedAtPrint: 'kysytään tulostettaessa',
     noBindings: 'käyttämätön',
     confirmDelete: 'Poista',
     cancel: 'Peruuta',

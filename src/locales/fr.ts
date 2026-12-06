@@ -1725,6 +1725,8 @@ const fr = {
     nameLabel: 'Nom',
     fnLabel: 'Emplacement',
     defaultLabel: 'Par défaut',
+    promptLabel: "Invite à l'impression",
+    askedAtPrint: "demandée à l'impression",
     noBindings: 'non utilisée',
     confirmDelete: 'Supprimer',
     cancel: 'Annuler',

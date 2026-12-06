@@ -2,6 +2,7 @@ import { useState, type RefObject } from "react";
 import { finishZplExport } from "../lib/exportZpl";
 import {
   currentObjects,
+  printDocumentOf,
   selectCanBatchExport,
   useLabelStore,
 } from "../store/labelStore";
@@ -38,7 +39,8 @@ export function useZplImportExport(canvasRef: RefObject<LabelCanvasHandle | null
 
   const handleDownload = () => {
     const s = useLabelStore.getState();
-    const zpl = finishZplExport(generateMultiPageZPL(s.label, s.pages, s.variables));
+    const { variables, pages } = printDocumentOf(s);
+    const zpl = finishZplExport(generateMultiPageZPL(s.label, pages, variables));
     void saveTextFile(zpl, { filename: "label.zpl", filters: ZPL_SAVE_FILTERS })
       .then((wrote) => wrote && clearUserError())
       .catch(() => setUserError(saveErrorMessage));
@@ -66,7 +68,7 @@ export function useZplImportExport(canvasRef: RefObject<LabelCanvasHandle | null
     const page = currentPageLabel(useLabelStore.getState());
     try {
       const s = useLabelStore.getState();
-      const job = { label: page, objects: currentObjects(s), variables: s.variables, active: buildActiveRow(s.dataset, s.columnMapping) };
+      const job = { label: page, objects: currentObjects(s), variables: printDocumentOf(s).variables, active: buildActiveRow(s.dataset, s.columnMapping) };
       image = await renderLabelImageUrl(renderer, job, {
         labelary: selectLabelaryEndpoint(s),
         printTarget: s.printTarget,
@@ -89,7 +91,7 @@ export function useZplImportExport(canvasRef: RefObject<LabelCanvasHandle | null
   const handlePrintTspl = async (printerSystemName: string) => {
     const s = useLabelStore.getState();
     const label = { ...currentPageLabel(s), dpmm: 8 };
-    const job = { label, objects: currentObjects(s), variables: s.variables, active: buildActiveRow(s.dataset, s.columnMapping) };
+    const job = { label, objects: currentObjects(s), variables: printDocumentOf(s).variables, active: buildActiveRow(s.dataset, s.columnMapping) };
     const raster = await renderLabelMono("none", job, {
       labelary: selectLabelaryEndpoint(s),
       printTarget: s.printTarget,

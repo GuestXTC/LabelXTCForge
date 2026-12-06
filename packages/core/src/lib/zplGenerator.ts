@@ -961,6 +961,12 @@ export function storedFormatSlots(label: PageLabel, objects: LabelObject[], vari
   return declaredSlots(planRecalls(label, objects, variables, NO_ROWS, NO_BINDINGS).template.block);
 }
 
+/** The leaves of a page that take a slot in its stored format. */
+export function storedFormatSlotLeaves(label: PageLabel, objects: LabelObject[], variables: readonly DesignVariable[]): LeafObject[] {
+  const row = printedRow(objects, { label, variables });
+  return slotLeaves(shiftedByLabelHome(label, row.objects, row.variables));
+}
+
 /** The variables whose fields take a slot in the page's stored format, one per label of a row. */
 export function storedFormatSlotVariables(label: PageLabel, objects: LabelObject[], variables: readonly DesignVariable[]): PrintedVariable[] {
   const row = printedRow(objects, { label, variables });

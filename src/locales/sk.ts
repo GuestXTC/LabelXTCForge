@@ -1725,6 +1725,8 @@ const sk = {
     nameLabel: 'Názov',
     fnLabel: 'Slot',
     defaultLabel: 'Predvolené',
+    promptLabel: 'Výzva pri tlači',
+    askedAtPrint: 'zadáva sa pri tlači',
     noBindings: 'nepoužité',
     confirmDelete: 'Odstrániť',
     cancel: 'Zrušiť',

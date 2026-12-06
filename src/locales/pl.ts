@@ -1725,6 +1725,8 @@ const pl = {
     nameLabel: 'Nazwa',
     fnLabel: 'Slot',
     defaultLabel: 'Domyślny',
+    promptLabel: 'Monit przy drukowaniu',
+    askedAtPrint: 'podawana przy drukowaniu',
     noBindings: 'nieużywana',
     confirmDelete: 'Usuń',
     cancel: 'Anuluj',

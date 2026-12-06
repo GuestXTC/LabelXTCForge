@@ -1725,6 +1725,8 @@ const zhHans = {
     nameLabel: '名称',
     fnLabel: '槽位',
     defaultLabel: '默认值',
+    promptLabel: '打印时的提示文本',
+    askedAtPrint: '打印时询问',
     noBindings: '未使用',
     confirmDelete: '删除',
     cancel: '取消',

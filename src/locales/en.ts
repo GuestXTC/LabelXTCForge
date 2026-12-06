@@ -1806,6 +1806,8 @@ const en = {
     nameLabel: 'Name',
     fnLabel: 'Slot',
     defaultLabel: 'Default',
+    promptLabel: 'Prompt at print',
+    askedAtPrint: 'asked at print',
     noBindings: 'unused',
     confirmDelete: 'Delete',
     cancel: 'Cancel',

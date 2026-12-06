@@ -1,5 +1,5 @@
 import { XMarkIcon } from "@heroicons/react/16/solid";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useT } from "../../hooks/useT";
 import { DialogShell } from "../ui/DialogShell";
 import { RadioOption } from "../ui/RadioOption";
@@ -18,6 +18,7 @@ import {
   type FileFormat,
   type OutputFacts,
   type OutputKind,
+  type OutputRoute,
   type OutputSource,
   type PdfScope,
 } from "../../lib/outputChoice";
@@ -29,6 +30,8 @@ import { ActiveRowNotice, DatasetNotice } from "./DatasetNotice";
 import { SystemPrintBody } from "./SystemPrintBody";
 import { RendererSelect } from "./RendererSelect";
 import { ZebraWayPanel } from "./ZebraWayPanel";
+import { PrintForm } from "./PrintForm";
+import { focusPrintForm, submitsPrintForm } from "./printFormSubmit";
 import { BoundedIntControl } from "../PrinterSettings/zplFieldPrimitives";
 import { LabelPreview } from "./LabelPreview";
 
@@ -90,6 +93,10 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrin
   };
 
   const ways = usePrintWays(source, facts);
+  // 打印取值表单看的是这条路由：Zebra 通道按整份文档取，系统打印/PNG/批量只取当前页。
+  const route: OutputRoute = kind === "print" ? { kind, way: ways.way } : { kind, format: choice.fileFormat, scope };
+  // 焦点陷阱先抓关闭按钮，所以取值表单的聚焦排在它后面。
+  useEffect(focusPrintForm, []);
   // 打印份数：Zebra 通道写进 ^PQ，一份 = 一张标签；系统打印交给操作系统的份数设置。
   const printQuantity = useLabelStore((s) => s.label.printQuantity ?? 1);
   const setLabelConfig = useLabelStore((s) => s.setLabelConfig);
@@ -158,6 +165,7 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrin
 
         <div className="flex flex-1 min-h-0">
           <div className="flex w-[340px] shrink-0 flex-col min-h-0">
+        {source === "label" && <PrintForm key={JSON.stringify(route)} route={route} />}
         {kind === "print" && (
           <div className="flex flex-col flex-1 min-h-0">
             {/* The ways strip stays out of the scroll, so only the body of the chosen way moves. */}
@@ -198,7 +206,7 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrin
               {ways.way === "system" ? (
                 <SystemPrintBody onPrint={printImage} rendering={rendering} locked={checking && needsRawChannel(ways.way, renderer)} query={query} />
               ) : (
-                <ZebraWayPanel zpl={zpl} way={ways.tab} devices={ways.devices} query={query} onPrintImage={printImage} onPrintTspl={onPrintTspl} />
+                <ZebraWayPanel zpl={zpl} way={ways.tab} devices={ways.devices} query={query} onPrintImage={printImage} onPrintTspl={onPrintTspl} onStarted={focusPrintForm} />
               )}
             </div>
           </div>
@@ -240,14 +248,14 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrin
                   </fieldset>
                 )}
                 <div className="flex justify-end">
-                  <button onClick={exportPdf} className={primaryButtonCls}>
+                  <button {...submitsPrintForm} onClick={exportPdf} className={primaryButtonCls}>
                     {scope === "design" && facts.pdfCurrentPageOnly ? t.app.exportPdfCurrentPage : t.app.exportPdf}
                   </button>
                 </div>
               </>
             ) : (
               <div className="flex justify-end">
-                <button onClick={exportPng} className={primaryButtonCls}>
+                <button {...submitsPrintForm} onClick={exportPng} className={primaryButtonCls}>
                   {t.app.exportPng}
                 </button>
               </div>

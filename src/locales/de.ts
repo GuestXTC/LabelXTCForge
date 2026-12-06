@@ -1806,6 +1806,8 @@ const de = {
     nameLabel: 'Name',
     fnLabel: 'Slot',
     defaultLabel: 'Standard',
+    promptLabel: 'Abfragetext beim Drucken',
+    askedAtPrint: 'wird abgefragt',
     noBindings: 'ungenutzt',
     confirmDelete: 'Löschen',
     cancel: 'Abbrechen',

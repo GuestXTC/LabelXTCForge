@@ -1795,6 +1795,8 @@ const ca = {
     nameLabel: 'Nom',
     fnLabel: 'Posició',
     defaultLabel: 'Per defecte',
+    promptLabel: 'Text de petició en imprimir',
+    askedAtPrint: 'es demana en imprimir',
     noBindings: 'sense ús',
     confirmDelete: 'Elimina',
     cancel: 'Cancel·la',

@@ -1725,6 +1725,8 @@ const lt = {
     nameLabel: 'Pavadinimas',
     fnLabel: 'Lizdas',
     defaultLabel: 'Numatytasis',
+    promptLabel: 'Raginimas spausdinant',
+    askedAtPrint: 'klausiama spausdinant',
     noBindings: 'nenaudojama',
     confirmDelete: 'Pašalinti',
     cancel: 'Atšaukti',

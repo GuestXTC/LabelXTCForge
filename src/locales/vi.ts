@@ -1796,6 +1796,8 @@ const vi = {
     nameLabel: 'Tên',
     fnLabel: 'Vị trí',
     defaultLabel: 'Mặc định',
+    promptLabel: 'Lời nhắc khi in',
+    askedAtPrint: 'hỏi khi in',
     noBindings: 'chưa sử dụng',
     confirmDelete: 'Xóa',
     cancel: 'Hủy bỏ',

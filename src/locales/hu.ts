@@ -1725,6 +1725,8 @@ const hu = {
     nameLabel: 'Név',
     fnLabel: 'Hely',
     defaultLabel: 'Alapérték',
+    promptLabel: 'Kérdésszöveg nyomtatáskor',
+    askedAtPrint: 'nyomtatáskor bekérve',
     noBindings: 'nincs használva',
     confirmDelete: 'Törlés',
     cancel: 'Mégse',

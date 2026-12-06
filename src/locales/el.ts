@@ -1725,6 +1725,8 @@ const el = {
     nameLabel: 'Όνομα',
     fnLabel: 'Υποδοχή',
     defaultLabel: 'Προεπιλογή',
+    promptLabel: 'Προτροπή κατά την εκτύπωση',
+    askedAtPrint: 'ζητείται στην εκτύπωση',
     noBindings: 'αχρησιμοποίητη',
     confirmDelete: 'Διαγραφή',
     cancel: 'Άκυρο',

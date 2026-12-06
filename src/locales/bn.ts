@@ -1796,6 +1796,8 @@ const bn = {
     nameLabel: 'নাম',
     fnLabel: 'স্লট',
     defaultLabel: 'ডিফল্ট',
+    promptLabel: 'মুদ্রণের সময় প্রম্পট',
+    askedAtPrint: 'মুদ্রণের সময় জিজ্ঞাসা',
     noBindings: 'অব্যবহৃত',
     confirmDelete: 'মুছুন',
     cancel: 'বাতিল করুন',

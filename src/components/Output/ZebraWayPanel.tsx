@@ -3,6 +3,7 @@ import { errorMessage } from "../../lib/errorMessage";
 import { useT } from "../../hooks/useT";
 import { Select } from "../ui/Select";
 import { primaryButtonCls } from "../ui/formStyles";
+import { submitsPrintForm } from "./printFormSubmit";
 import { sendViaBrowserPrint, sendViaNetwork } from "../../lib/zebraPrint";
 import { printReach } from "../../lib/printReach";
 import { needsRawChannel, readsPrinter, resolveQueryTarget, type PrintTransport } from "../../lib/printTarget";
@@ -74,7 +75,7 @@ function TransportBody({ view, fieldLabel, hints, action, footer }: { view: Tran
   );
 }
 
-export function ZebraWayPanel({ zpl, way, devices, query, onPrintImage, onPrintTspl }: { zpl: () => string; way: PrintTransport; devices: PrintDeviceLists; query: DocumentQueryFacts; /** 其它（非 ZPL）打印机走系统打印：渲染成图片后交给 Windows 打印对话框。 */ onPrintImage?: () => void | Promise<void>; /** TSPL 标签机（QR-588/TSC 等）走图像直发，不经过浏览器打印对话框。 */ onPrintTspl?: (printer: string) => Promise<void> }) {
+export function ZebraWayPanel({ zpl, way, devices, query, onPrintImage, onPrintTspl, onStarted }: { zpl: () => string; way: PrintTransport; devices: PrintDeviceLists; query: DocumentQueryFacts; /** 其它（非 ZPL）打印机走系统打印：渲染成图片后交给 Windows 打印对话框。 */ onPrintImage?: () => void | Promise<void>; /** TSPL 标签机（QR-588/TSC 等）走图像直发，不经过浏览器打印对话框。 */ onPrintTspl?: (printer: string) => Promise<void>; /** 开始发送或查询时通知对话框（把焦点交回打印取值表单）。 */ onStarted?: () => void }) {
   const t = useT();
   const printTarget = useLabelStore((s) => s.printTarget);
   const host = printTarget.host;
@@ -360,7 +361,7 @@ export function ZebraWayPanel({ zpl, way, devices, query, onPrintImage, onPrintT
   const offer = queryOffer(t.zebraPrint, query, way, printReach);
   const netSendDisabled = !host || netStatus.type === "sending" || locked;
   const action = (send: ReactNode, sendDisabled: boolean): ReactNode =>
-    offer.queries ? <DocumentQueryAction zpl={zpl} label={queryButtonText(t.zebraPrint, query)} transport={way} disabled={sendDisabled} onFailure={onReadFailure} /> : send;
+    offer.queries ? <DocumentQueryAction zpl={zpl} label={queryButtonText(t.zebraPrint, query)} transport={way} disabled={sendDisabled} onFailure={onReadFailure} onStarted={onStarted} /> : send;
 
   if (way === "network") {
     return (
@@ -377,7 +378,7 @@ export function ZebraWayPanel({ zpl, way, devices, query, onPrintImage, onPrintT
         <div className="flex items-start justify-between gap-2">
           {addressCheck(netStatus.type === "sending") ?? <span />}
           {action(
-            <button onClick={handleNetworkSend} disabled={netSendDisabled} className={primaryButtonCls}>
+            <button {...submitsPrintForm} onClick={() => { void handleNetworkSend(); onStarted?.(); }} disabled={netSendDisabled} className={primaryButtonCls}>
               {netStatus.type === "sending" ? t.zebraPrint.sending : t.zebraPrint.send}
             </button>,
             netSendDisabled,
@@ -408,7 +409,7 @@ export function ZebraWayPanel({ zpl, way, devices, query, onPrintImage, onPrintT
       fieldLabel={t.zebraPrint.printer}
       hints={offer.hints}
       action={action(
-        <button onClick={activeView.onSend} disabled={activeView.sendDisabled} className={primaryButtonCls}>
+        <button {...submitsPrintForm} onClick={() => { activeView.onSend(); onStarted?.(); }} disabled={activeView.sendDisabled} className={primaryButtonCls}>
           {activeView.sendLabel}
         </button>,
         activeView.sendDisabled,

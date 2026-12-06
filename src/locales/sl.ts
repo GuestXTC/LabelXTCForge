@@ -1725,6 +1725,8 @@ const sl = {
     nameLabel: 'Ime',
     fnLabel: 'Reža',
     defaultLabel: 'Privzeto',
+    promptLabel: 'Poziv pri tiskanju',
+    askedAtPrint: 'vnos pri tiskanju',
     noBindings: 'neuporabljeno',
     confirmDelete: 'Izbriši',
     cancel: 'Prekliči',

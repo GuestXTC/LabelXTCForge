@@ -8,7 +8,8 @@ import type { PrinterState } from './slices/printerStateSlice';
 import type { PrinterObjectsState } from './slices/printerObjectsSlice';
 import type { Dataset } from './slices/dataSlice';
 import type { PreviewProvider } from './slices/uiSlice';
-import type { ColumnMapping } from '@zplab/core/types/Variable';
+import type { ColumnMapping, Variable } from '@zplab/core/types/Variable';
+import { printDocument, printVariables } from '@zplab/core/lib/printValues';
 import type { LabelState } from './labelStore';
 import { serializeDesign } from '@zplab/core/lib/designFile';
 import type { PageState } from './labelStore.internals';
@@ -77,6 +78,29 @@ export const selectRenderColumnMapping = (s: LabelState) =>
 /** The rows the preview binds: the shadow's own when the buffer carries recall rows, else the live dataset. */
 export const selectRenderDataset = (s: LabelState): Dataset | null =>
   s.sourceShadow?.doc?.dataset ?? s.dataset;
+
+type PrintedInputs = Readonly<Parameters<typeof printVariables>>;
+let printedRender: { inputs: PrintedInputs; variables: readonly Variable[] } | null = null;
+
+/** The render variables as they print, with the typed values applied.
+ *  A shadow's parsed variables carry fresh ids, so an edited source draft shows defaults. */
+export const selectRenderPrintVariables = (s: LabelState): readonly Variable[] => {
+  const inputs: PrintedInputs = [selectRenderVariables(s), selectRenderPages(s), s.typedValues, selectRenderDataset(s), selectRenderColumnMapping(s)];
+  const last = printedRender;
+  // A typed value yields a fresh array per call, so the selector hands back the same reference for the same state.
+  if (last && last.inputs.every((input, i) => input === inputs[i])) return last.variables;
+  const printed = printVariables(...inputs);
+  // Object edits reach this path, and the readers memoise on this reference.
+  const unchanged =
+    last !== null && printed !== inputs[0] && last.inputs[0] === inputs[0] &&
+    printed.every((v, i) => v.defaultValue === last.variables[i]?.defaultValue);
+  printedRender = { inputs, variables: unchanged ? last.variables : printed };
+  return printedRender.variables;
+};
+
+/** The document as it prints, with any typed value applied. Each call returns a fresh object while a typed value applies. */
+export const printDocumentOf = (s: LabelState) =>
+  printDocument({ variables: s.variables, pages: s.pages }, s.typedValues, s.dataset, s.columnMapping);
 
 /** One answer for the pane and the export to what the ZPL carries. */
 export const selectKeepExportMetadata = (s: LabelState): boolean => s.keepExportMetadata;
@@ -189,7 +213,7 @@ export const selectEditorFrozen = (s: LabelState): boolean =>
  *  no different from a single label: needs loaded rows and at least one LIVE
  *  binding (else an all-orphan mapping just prints N identical defaults). */
 export const selectBatchInputs = (
-  s: LabelState,
+  s: Pick<LabelState, "dataset" | "columnMapping" | "variables">,
 ): { dataset: Dataset; mapping: ColumnMapping } | null => {
   const { dataset, columnMapping } = s;
   if (!dataset || dataset.rows.length === 0) return null;

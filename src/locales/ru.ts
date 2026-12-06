@@ -1796,6 +1796,8 @@ const ru = {
     nameLabel: 'Имя',
     fnLabel: 'Слот',
     defaultLabel: 'По умолчанию',
+    promptLabel: 'Запрос при печати',
+    askedAtPrint: 'запрашивается при печати',
     noBindings: 'не используется',
     confirmDelete: 'Удалить',
     cancel: 'Отмена',

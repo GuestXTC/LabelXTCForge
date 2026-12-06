@@ -1725,6 +1725,8 @@ const bg = {
     nameLabel: 'Име',
     fnLabel: 'Слот',
     defaultLabel: 'По подразбиране',
+    promptLabel: 'Подкана при печат',
+    askedAtPrint: 'пита се при печат',
     noBindings: 'неизползвана',
     confirmDelete: 'Изтрий',
     cancel: 'Отказ',

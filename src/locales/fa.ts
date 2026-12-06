@@ -1725,6 +1725,8 @@ const fa = {
     nameLabel: 'نام',
     fnLabel: 'اسلات',
     defaultLabel: 'پیش‌فرض',
+    promptLabel: 'متن درخواست هنگام چاپ',
+    askedAtPrint: 'هنگام چاپ پرسیده می‌شود',
     noBindings: 'بدون استفاده',
     confirmDelete: 'حذف',
     cancel: 'لغو',

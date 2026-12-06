@@ -1725,6 +1725,8 @@ const ko = {
     nameLabel: '이름',
     fnLabel: '슬롯',
     defaultLabel: '기본값',
+    promptLabel: '인쇄 시 프롬프트',
+    askedAtPrint: '인쇄 시 입력',
     noBindings: '사용 안 함',
     confirmDelete: '삭제',
     cancel: '취소',
