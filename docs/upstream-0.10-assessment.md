@@ -25,6 +25,8 @@
 - `packages/core/src/lib/zplGenerator.separateRow.test.ts`、`zplImportService.rowSlots.test.ts`、`zplImportService.join.test.ts`
 - `src/components/Canvas/RepeatCopy.tsx`
 
+进度（0.9.120）：`rowSlots` 30 例、`join` 8 例已跑通，按栏导入从 core 到界面接通（导入对话框按当前设计的栏数折槽，图层/属性面板可开关逐标签重复）。为此同步补了解析器的 `^FN` 逐栏槽（`isWritableSlot`、`^FN"prompt"` 与 `fnPrompts`）和生成器的按排切行（`printsOf` 等价逻辑）。仍余 `zplGenerator.separateRow.test.ts` 与其「每个标签取自己那条记录」的完整分派。
+
 ### 打印时提示取值（Prompt at print）
 
 - `src/components/Output/PrintForm.tsx`、`printFormSubmit.ts`

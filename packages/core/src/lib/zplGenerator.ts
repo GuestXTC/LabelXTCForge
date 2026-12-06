@@ -26,7 +26,8 @@ import { formatLabelMetaComment, labelMetaOf } from './zplLabelMeta';
 import { designAsPageLabel, jmDensityOf } from '../types/LabelConfig';
 import type { ClockOffset, CustomFontMapping, JmDensity, LabelConfig, PageLabel } from '../types/LabelConfig';
 import type { ZplEmitContext } from '../types/ZplEmit';
-import { baseVariableOf, type DesignVariable, type PrintedVariable, type Variable } from '../types/Variable';
+import { baseVariableOf, rowSlotOf, type DesignVariable, type PrintedVariable, type Variable } from '../types/Variable';
+import { recordsPerPrint } from './labelsAcross';
 import { printedPage, printedRow, type PrintedRow, type RepeatCtx } from './repeatCopies';
 import { repeatCopySource } from './repeatCopyId';
 import { exportableLeaves, isGroup, pageLabelConfig, type LabelObject, type LeafObject, type Page } from '../types/Group';
@@ -974,11 +975,16 @@ export function storedFormatSlotVariables(label: PageLabel, objects: LabelObject
   return row.variables.filter((v) => declared.has(v.fnNumber)).sort((a, b) => a.fnNumber - b.fnNumber);
 }
 
-/** A slot takes its row value, or its default when no row or no column supplies one. */
-function recallFields(recalls: readonly RecallEntry[], row?: readonly string[]): string[] {
+/** A slot takes its row value, or its default when no row or no column supplies one.
+ *  `records` is one print's records when the labels of a row each print their own. */
+function recallFields(recalls: readonly RecallEntry[], row?: readonly string[], records?: readonly (readonly string[])[]): string[] {
   // fdField applies ^FH hex-escape for ^/~ so fields don't terminate early.
-  return recalls.map(({ fn, colIdx, transform, defaultValue }) =>
-    `^FN${fn}${fdField(transform(row !== undefined && colIdx !== -1 ? row[colIdx] ?? '' : defaultValue))}`);
+  return recalls.map(({ fn, colIdx, transform, defaultValue }) => {
+    // A later label of a row prints the record of its own label; the first label prints the first record.
+    const record = records?.[rowSlotOf(fn)?.labelIndex ?? 0] ?? records?.[0];
+    const value = record !== undefined ? (colIdx !== -1 ? record[colIdx] ?? '' : defaultValue) : row !== undefined && colIdx !== -1 ? row[colIdx] ?? '' : defaultValue;
+    return `^FN${fn}${fdField(transform(value))}`;
+  });
 }
 
 /** The ^DF frame the setup script stores for a page, every slot bare and the preamble stripped. */
@@ -987,7 +993,8 @@ export function generateStoredFormatBlock(label: PageLabel, objects: LabelObject
   return template.block.slice(template.preamble?.length ?? 0);
 }
 
-/** One ^XA^XF...^XZ recall block per CSV row, led by the ^DF template unless the page says the printer holds it. */
+/** One ^XA^XF...^XZ recall block per print of the CSV, led by the ^DF template unless the page says the printer holds it.
+ *  A print reads one record, or one for every label of a row where each label prints its own. */
 export function generateBatchZpl(
   // Page-resolved: batch recalls one page's objects, so the caller must hand
   // in the label that page prints at.
@@ -1001,8 +1008,11 @@ export function generateBatchZpl(
   columnMapping: { bindings: Record<string, string> },
 ): string {
   const { template, path, recalls } = planRecalls(label, objects, variables, dataset, columnMapping);
+  const perPrint = recordsPerPrint(label);
+  const prints: (readonly string[])[][] = [];
+  for (let i = 0; i < dataset.rows.length; i += perPrint) prints.push(dataset.rows.slice(i, i + perPrint));
   // The job asks once, in its first block.
-  const recallBlocks = dataset.rows.map((row, i) => recallBlock(path, recallFields(recalls, row), recallHostCommands(label, i === 0 ? 'first' : 'repeat')));
+  const recallBlocks = prints.map((records, i) => recallBlock(path, recallFields(recalls, records[0], records), recallHostCommands(label, i === 0 ? 'first' : 'repeat')));
   const lead = recallOnlyPath(label) === undefined ? template.block : (template.preamble ?? '').trimEnd();
   return [...(lead === '' ? [] : [lead]), ...recallBlocks].join('\n');
 }

@@ -16,6 +16,8 @@ export type ImportFindingKind =
   | "lossyEdit"
   | "fnRenumbered"
   | "fnDefaultDropped"
+  | "rowSlotRenumbered"
+  | "rowDefaultDropped"
   | "mixedPageGeometry"
   | "unterminatedField"
   | "hexControl";

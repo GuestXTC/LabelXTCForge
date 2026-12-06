@@ -24,6 +24,12 @@ const TONE: Record<ImportFindingKind, string> = {
   fnRenumbered: 'text-muted',
   // Higher severity: a page's divergent default was discarded (99 slots full).
   fnDefaultDropped: 'text-red-400',
+  // Informational: a later label's slot folded onto the design slot it stands
+  // for; only the ^FN number was renumbered to reach it.
+  rowSlotRenumbered: 'text-muted',
+  // Higher severity: a later label's own default or prompt gave way to the
+  // first label's, so that label prints the first label's value.
+  rowDefaultDropped: 'text-amber-400',
   // Higher severity: later pages render at the wrong size (single-label model).
   mixedPageGeometry: 'text-red-400',
   // Content loss: the printer discards the field, so the canvas omits it too.

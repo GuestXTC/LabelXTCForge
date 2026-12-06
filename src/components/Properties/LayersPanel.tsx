@@ -2,7 +2,8 @@ import { Fragment, useMemo, useState } from 'react';
 import { DndContext, DragOverlay } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { FolderPlusIcon } from '@heroicons/react/16/solid';
-import { useLabelStore, useCurrentObjects } from '../../store/labelStore';
+import { useLabelStore, useCurrentObjects, selectRenderPageLabel } from '../../store/labelStore';
+import { repeatSwitch } from '@zplab/core/lib/repeatCopies';
 import { canGroupSelection, dragBlockIds, effectiveSelection, findObjectById, isGroup, walkObjects } from '@zplab/core/types/Group';
 import { getEntry } from '@zplab/core/registry';
 import { useT } from '../../hooks/useT';
@@ -40,8 +41,10 @@ export function LayersPanel() {
     addGroup,
     ungroupIds,
     reparentObjects,
+    toggleRepeat,
   } = useLabelStore();
   const objects = useCurrentObjects();
+  const label = useLabelStore(selectRenderPageLabel);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   // Anchor for shift-range selection over the flat display order.
   const [anchorId, setAnchorId] = useState<string | null>(null);
@@ -183,6 +186,13 @@ export function LayersPanel() {
             {rows.map(({ obj, depth, guides, containerId }, i) => {
               const showGap = preview.insertionLineRowId === obj.id;
               const gapDepth = preview.insertionLineDepth ?? depth;
+              const repeatState = repeatSwitch(objects, obj.id, label);
+              const repeat = repeatState
+                ? {
+                    active: repeatState.active,
+                    onToggle: repeatState.canToggle ? () => toggleRepeat([obj.id]) : undefined,
+                  }
+                : undefined;
               return (
                 <Fragment key={obj.id}>
                   {showGap && preview.insertionLineAbove && <LayerDropGap depth={gapDepth} />}
@@ -207,6 +217,7 @@ export function LayersPanel() {
                     onToggleVisible={() => toggleField(obj.id, 'visible')}
                     onToggleExpand={() => toggleExpand(obj.id)}
                     onUngroup={() => ungroupIds([obj.id])}
+                    repeat={repeat}
                     onRename={(name) => updateObject(obj.id, { name })}
                   />
                   {showGap && !preview.insertionLineAbove && <LayerDropGap depth={gapDepth} />}

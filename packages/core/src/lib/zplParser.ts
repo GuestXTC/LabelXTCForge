@@ -444,6 +444,11 @@ export function parseZPL(
     const pagePartial = [...s.result.partials.values()];
     const pageObjects = objects.slice(pg.obj);
     const pageVariables = variables.slice(pg.vari);
+    // ^FN"prompt" is applied at page close: a later field or embed may create the variable.
+    for (const v of [...pageVariables, ...(s.result.recall?.declarations ?? [])]) {
+      const prompt = s.fnPrompts.get(v.fnNumber);
+      if (prompt !== undefined) v.prompt = prompt;
+    }
     const shapes = fnConsumerShapes(pageObjects, pageVariables);
     adoptFnDefaultCandidates(pageVariables, s.fnDefaultCandidates, shapes.templateFns);
     normalizeModeDDefaults(pageObjects, pageVariables, shapes.loneFns);

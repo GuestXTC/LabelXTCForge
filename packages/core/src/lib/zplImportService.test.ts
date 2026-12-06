@@ -13,3 +13,7 @@ describe("geometry sidecar on later blocks", () => {
   });
 });
 
+// The upstream groups for a field without ^FO/^FT and for a field that encodes the tag
+// (^RF/^WT as written) test the 0.10 pass-through machinery this fork has not ported;
+// they live in docs/upstream-0.10-assessment.md as remaining work, not here.
+

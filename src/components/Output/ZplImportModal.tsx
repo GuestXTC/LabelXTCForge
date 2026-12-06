@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { XMarkIcon, ClipboardDocumentIcon, CheckIcon, FolderOpenIcon } from '@heroicons/react/16/solid';
-import { documentHasContent, importZplText, routeSetupCommands, type ZplImportResult, type SetupCommandChoice } from '@zplab/core/lib/zplImportService';
+import { documentHasContent, importIntoDesign, routeSetupCommands, type ZplImportResult, type SetupCommandChoice } from '@zplab/core/lib/zplImportService';
 import { pageEmits } from '@zplab/core/types/Group';
 import { readFileAsZplText } from '../../lib/readFile';
 import { useLabelStore } from '../../store/labelStore';
@@ -30,7 +30,7 @@ export function ZplImportModal({ onClose }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const applyZplImport = useLabelStore((s) => s.applyZplImport);
   const setPrinterSettingsTab = useLabelStore((s) => s.setPrinterSettingsTab);
-  const dpmm = useLabelStore((s) => s.label.dpmm);
+  const label = useLabelStore((s) => s.label);
   const pages = useLabelStore((s) => s.pages);
 
   // Append-mode only makes sense when there is something to append *to*.
@@ -71,7 +71,8 @@ export function ZplImportModal({ onClose }: Props) {
   // they obtain the text.
   const processImport = (text: string) => {
     const source = text;
-    const imported = importZplText(source, dpmm);
+    // 按当前设计的尺寸/密度读入：并排多栏时源里的逐栏 ^FN 折到同一条变量上。
+    const imported = importIntoDesign(source, label);
     // A findings-only stream earns the report view.
     if (!documentHasContent(imported) && imported.report.findings.length === 0) {
       setError(t.importModal.errNoObjects);
