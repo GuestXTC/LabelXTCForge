@@ -65,6 +65,8 @@ export interface ObjectTypeCore<P extends object = object> {
    *  family do; 2D/stacked emitters and fixed-check EAN/UPC do not, so the
    *  Variable-Builder hides the serial option there. */
   serialisable?: boolean;
+  /** 计数器模式时实际发给打印机的起始值，没有就返回 undefined（不发 ^SN/^SF）。 */
+  serialSeedOf?: (props: P) => string | undefined;
   /** Per-symbology content charset/length rule; a function when it depends on
    *  props (GS1 mode). Drives editor input filtering and symbology-switch fit. */
   contentSpec?: ContentSpec | ((props: object) => ContentSpec | undefined);
@@ -137,6 +139,8 @@ export interface ObjectTypeCore<P extends object = object> {
   ) => PreflightProducerResult[];
   /** Only for barcodes; checks the resolved content, the value that prints. */
   valuePreflight?: (content: string) => PreflightProducerResult[];
+  /** 仅条码使用：符号两侧至少要留几个模块的空隙（静区），太窄扫不出来。 */
+  quietZoneModules?: number;
   /** 仅图形使用：^FO/^FT 锚定的那一块footprint（左上角 + 宽高）。 */
   anchorBox?: (obj: LabelObjectBase & { props: P }) => { x: number; y: number; width: number; height: number };
 }

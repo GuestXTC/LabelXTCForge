@@ -1,10 +1,15 @@
-import { getEntry, gs1StaticUnparsed, isGs1Active, usesPlainCode128Escape, type LeafObject } from "../registry";
+import { asEmitted, getEntry, gs1StaticUnparsed, isGs1Active, moduleWidthPropOf, usesPlainCode128Escape, type LeafObject } from "../registry";
 import {
+  barBoxDots,
+  boundsAreApprox,
   inkRunsLeftOfAnchor,
   objectBoundsDots,
   offLabelPlacement,
+  ownLabelRectDots,
   type ObjectBoundsCtx,
 } from "./objectBounds";
+import { quietZoneFindings } from "./quietZone";
+import { objectRotation } from "../registry/rotation";
 import { atEmittedOrigin, emittedAnchorDots } from "./emittedAnchor";
 import { resolveDeviceFontId } from "./customFonts";
 import { suspiciousCharDetail } from "./suspiciousChars";
@@ -16,13 +21,14 @@ import { hasClockMarkers, pickClockChars } from "./fcTemplate";
 import { planCode128Fd, planHasLoss } from "./code128Plan";
 import { resolveControlMarkers } from "../types/controlKey";
 import { classifyField } from "./variableField";
-import { isLoneMarker } from "../types/Variable";
+import { isLoneMarker, recordsRead } from "../types/Variable";
 import { parseContent, typedContentIncompleteRows, typedContentMarkerFindings } from "./typedContent";
 import { getObjectStringContent, recordsReadBy, resolveForRow, variableSubstitutions } from "./variableBinding";
 import { fnConsumerBuckets, isModeDLeaf } from "./gs1ModeDFns";
 import { slotEncodingConflicts } from "./slotConflicts";
 import { isPrintedBlank } from "./zebraTextLayout";
 import { resolveTextMode } from "../registry/text";
+import { isBlankBarcodeContent } from "../registry/contentSpec";
 import { designIdOf, exportableCopies, isRepeatCopy } from "./repeatCopyId";
 import type { PrintedRow } from "./repeatCopies";
 import type { ColumnMapping, Variable } from "../types/Variable";
@@ -58,11 +64,14 @@ interface MarkerValueDeps {
 }
 
 // Per-leaf cache: the row-walk over a large CSV must not rerun every render.
-// Deps are compared by identity (store state is immutable).
+// 键里放的是这个字段真正读到的变量与一次打印读几条记录，所以改别的变量不会让它失效。
 const markerValueCache = new WeakMap<
   LeafObject,
-  MarkerValueDeps & { findings: PreflightFinding[] }
+  Omit<MarkerValueDeps, "variables"> & { refs: readonly (Variable | undefined)[]; perPrint: number; findings: PreflightFinding[] }
 >();
+
+const sameVariable = (a: Variable | undefined, b: Variable | undefined): boolean =>
+  a === b || (!!a && !!b && (Object.keys({ ...a, ...b }) as (keyof Variable)[]).every((key) => a[key] === b[key]));
 
 /** Export-side warning for typed-content, GS1 and block-mode marker values:
  *  the builder's Apply gate only covers authoring time, so a later CSV
@@ -79,6 +88,8 @@ export function markerValueFindings(
     severity: PREFLIGHT_SEVERITY[kind],
     detail,
   });
+  const byName = new Map(deps.variables.map((v) => [v.name, v]));
+  const perPrint = recordsRead(deps.variables);
   for (const leaf of leaves) {
     const content = getObjectStringContent(leaf);
     if (content === undefined || !hasTemplateMarkers(content)) continue;
@@ -91,12 +102,17 @@ export function markerValueFindings(
         : null;
     const blockHazard = blockMode === "tb" ? "<" : blockMode === "fb" ? "\\" : null;
     if (!gs1Data && !typed && !blockHazard) continue;
+    // 类型化载荷要拆开看里面的字段，所以引用的变量名要连字段值一起取。
+    const parsed = typed ? parseContent(content) : null;
+    const refs = [content, ...Object.values(parsed?.fields ?? {})].flatMap(extractTemplateRefs).map((name) => byName.get(name));
     const hit = markerValueCache.get(leaf);
     if (
       hit &&
-      hit.variables === deps.variables &&
       hit.dataset === deps.dataset &&
-      hit.columnMapping === deps.columnMapping
+      hit.columnMapping === deps.columnMapping &&
+      hit.perPrint === perPrint &&
+      hit.refs.length === refs.length &&
+      hit.refs.every((v, i) => sameVariable(v, refs[i]))
     ) {
       out.push(...hit.findings);
       continue;
@@ -165,8 +181,7 @@ export function markerValueFindings(
           }
         }
       }
-    } else if (typed) {
-      const parsed = parseContent(content);
+    } else if (parsed) {
       const errors = typedContentMarkerFindings(
         parsed.type, parsed.fields, deps.variables, deps.dataset, deps.columnMapping,
       );
@@ -185,7 +200,6 @@ export function markerValueFindings(
       // single-bind values via encodeDefault/fdTransform, but a TEMPLATE slot
       // value is inserted raw at print, where a block-control char corrupts
       // the block. Shared ^FN slots make per-use escaping impossible, so warn.
-      const byName = new Map(deps.variables.map((v) => [v.name, v]));
       const dirty: string[] = [];
       for (const name of new Set(extractTemplateRefs(content))) {
         const v = byName.get(name);
@@ -202,13 +216,12 @@ export function markerValueFindings(
         ));
       }
     }
-    markerValueCache.set(leaf, { ...deps, findings });
+    markerValueCache.set(leaf, { refs, perPrint, dataset: deps.dataset, columnMapping: deps.columnMapping, findings });
     out.push(...findings);
   }
   // ^FN slot-value checks (cross-leaf state, so outside the per-leaf cache):
   // shared slots emit raw; exclusive plain-^BC slots still leak `>` before an
   // invocation char, which the escape leaves verbatim by design.
-  const byName = new Map(deps.variables.map((v) => [v.name, v]));
   // One CSV row-walk per variable per run, not per warning channel. The dirty
   // predicates get chip-RESOLVED values (their plans see bytes); the encoding
   // comparison gets RAW values (the emit transforms unresolved defaults).
@@ -356,13 +369,17 @@ export function computePreflight(
   for (const leaf of leaves) {
     // An unregistered type has no emitter/bounds producer, so it prints
     // nothing; flag it and skip the checks that dereference the entry.
-    if (getEntry(leaf.type) === undefined) {
+    const entry = getEntry(leaf.type);
+    if (entry === undefined) {
       findings.push({ objectId: leaf.id, kind: "unknownType", severity: PREFLIGHT_SEVERITY.unknownType });
       continue;
     }
     const content = getObjectStringContent(leaf);
+    // 计数器按起始值发，空白与静区都按打印机真正发出去的那串判。
+    const emitted = getObjectStringContent(asEmitted(leaf));
     // The printer puts the origin on a whole dot, so measure the box from there.
-    const box = objectBoundsDots(atEmittedOrigin(leaf, ctx), ctx);
+    const placed = atEmittedOrigin(leaf, ctx);
+    const box = objectBoundsDots(placed, ctx);
     const textProps = leaf.type === "text"
       ? (leaf.props as { fontId?: string; printerFontName?: string })
       : undefined;
@@ -373,7 +390,7 @@ export function computePreflight(
     // visible: skip off-label here, the emptyContent check below owns the
     // blank-field signal.
     const blankText =
-      leaf.type === "text" && content !== undefined && isPrintedBlank(content, deviceFontId);
+      leaf.type === "text" && emitted !== undefined && isPrintedBlank(emitted, deviceFontId);
     if (!blankText) {
       const placement = offLabelPlacement(
         emittedAnchorDots(leaf, ctx),
@@ -383,10 +400,19 @@ export function computePreflight(
       );
       const kind =
         placement === "outside" ? "offLabelOutside" : placement === "clipped" ? "offLabelClipped" : null;
-      if (kind) findings.push({ objectId: leaf.id, kind, severity: PREFLIGHT_SEVERITY[kind] });
+      if (kind) {
+        findings.push({ objectId: leaf.id, kind, severity: PREFLIGHT_SEVERITY[kind] });
+      } else if (entry.quietZoneModules !== undefined && !boundsAreApprox(leaf, ctx.measured)) {
+        // 符号两侧要留的静区按实测的条宽判，量不出来就不猜。
+        const moduleDots = (leaf.props as object as Record<string, unknown>)[moduleWidthPropOf(leaf.type)];
+        const bars = barBoxDots(placed, ctx);
+        const rect = ownLabelRectDots(ctx.label, bars);
+        const qz = quietZoneFindings(bars, rect, objectRotation(leaf.props), entry.quietZoneModules, Number(moduleDots));
+        for (const r of qz) findings.push({ objectId: leaf.id, kind: r.kind, severity: PREFLIGHT_SEVERITY[r.kind], detail: r.detail });
+      }
     }
 
-    const produce = getEntry(leaf.type)?.preflight;
+    const produce = entry.preflight;
     if (produce) {
       for (const r of produce(leaf, { label: ctx.label, unit })) {
         findings.push({ objectId: leaf.id, kind: r.kind, severity: PREFLIGHT_SEVERITY[r.kind], detail: r.detail });
@@ -400,8 +426,7 @@ export function computePreflight(
       // GS1 fields carry a structural GS separator (0x1D) between chained AIs,
       // and a MaxiCode carrier message (modes 2/3 only; 5 is plain EEC data)
       // is GS-delimited by spec; intentional, not smuggled, so drop GS first.
-      const leafEntry = getEntry(leaf.type);
-      const gs1 = isGs1Active(leafEntry, leaf.props);
+      const gs1 = isGs1Active(entry, leaf.props);
       if (gs1StaticUnparsed(leaf.type, leaf.props, content)) {
         findings.push({
           objectId: leaf.id,
@@ -420,7 +445,7 @@ export function computePreflight(
       // gap: an unencodable byte without any C0 (e.g. DEL plus Ä) drops
       // silently; C0_RE keys the drop loss, DEL alone is routing, not loss.
       const p = leaf.props as { serial?: unknown };
-      if (usesPlainCode128Escape(leafEntry, leaf.props) && !p.serial) {
+      if (usesPlainCode128Escape(entry, leaf.props) && !p.serial) {
         const templateFd = hasTemplateMarkers(resolveControlMarkers(content));
         const plan = planCode128Fd(content, templateFd ? "template" : "whole");
         for (const loss of plan.losses) {
@@ -442,7 +467,7 @@ export function computePreflight(
           detail,
         });
       } else if (
-        leaf.type === "text" ? isPrintedBlank(content, deviceFontId) : content.trim() === ""
+        leaf.type === "text" ? isPrintedBlank(emitted ?? "", deviceFontId) : isBlankBarcodeContent(emitted)
       ) {
         // Markers survive the check (case folding protects them), so bound and
         // template fields never fire here; a blank literal, serial seed or a

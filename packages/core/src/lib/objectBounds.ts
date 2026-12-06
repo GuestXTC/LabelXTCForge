@@ -65,6 +65,8 @@ export interface MeasuredFootprint {
    *  the ^FT origin (bar base, left edge) rotates with the field. */
   uprightBarWDots?: number;
   uprightBarHDots?: number;
+  /** 用符号自带的样例条量出来的，不是这串内容真印出来的宽度。 */
+  sample?: boolean;
 }
 
 /** Swap width/height for the quarter-turn rotations. Mirrors how every
@@ -206,13 +208,14 @@ function imageHeaderBounds(p: ImageProps): { width: number; height: number } | n
 
 /** True when objectBoundsDots estimates this leaf headlessly: barcode registry
  *  footprint, single-line-text font estimate, image-without-heightDots square
- *  guess. Everything else, and any leaf with a `measured` footprint (render
- *  read-back), is exact. */
+ *  guess. Everything else, and any leaf with a `measured` footprint that is not
+ *  a sample, is exact. */
 export function boundsAreApprox(
   obj: LabelObject,
   measured?: ObjectBoundsCtx["measured"],
 ): boolean {
-  if (measured?.has(obj.id)) return false;
+  const m = measured?.get(obj.id);
+  if (m && !m.sample) return false;
   if (isBarcode(obj)) return true;
   if (obj.type === "image") {
     return obj.props.heightDots === undefined && imageHeaderBounds(obj.props) === null;

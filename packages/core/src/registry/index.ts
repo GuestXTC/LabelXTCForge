@@ -4,7 +4,7 @@ import { hasTemplateMarkers } from '../lib/fnTemplate';
 import { gs1CarrierFor, planGs1Fd } from '../lib/gs1Plan';
 import type { LeafObject, LeafType, ObjectRegistryMap } from './leafObject';
 import { resolveContentSpec, type ContentSpec } from './contentSpec';
-import { rowSerialProps, serialSeed } from './serialField';
+import { rowSerialProps } from './serialField';
 import type { CtrlParity } from '../lib/markerResolve';
 import { withChipPass } from './zplHelpers';
 
@@ -141,34 +141,28 @@ export function getEntry(type: string): (typeof ObjectRegistry)[LeafType] | unde
   return (ObjectRegistry as Record<string, (typeof ObjectRegistry)[LeafType] | undefined>)[type];
 }
 
-/** The start value of a counter this type offers, undefined for a static field.
- *  Only text and 1D barcodes carry a counter; a 2D symbol holds its payload verbatim.
- *  GS1 carriers keep their content verbatim (an alnum seed filter would eat the
- *  >8 FNC1), and a template seed is left for the generator to resolve. */
-function serialSeedOf(type: string, props: { content?: unknown; serial?: unknown; gs1?: unknown }): string | undefined {
-  const entry = getEntry(type);
-  if (!entry || entry.serialisable === false) return undefined;
-  if (type !== "text" && !BARCODE_1D_TYPES.has(type)) return undefined;
-  if (typeof props.content !== "string" || !props.serial || props.gs1) return undefined;
-  if (hasTemplateMarkers(props.content)) return undefined;
-  return serialSeed(props.content, resolveContentSpec(entry.contentSpec, props));
+/** The ^BY 名称的默认值；registry 的不变量保证每个 1D 类型都登记了它。 */
+export function moduleWidthPropOf(type: string): string {
+  return getEntry(type)?.moduleWidthProp ?? "moduleWidth";
 }
 
+/** 计数器模式的起始值由各类型自己的 serialSeedOf 给出，没登记就没有计数器。 */
 function rowSeedOf(leaf: LeafObject): string | undefined {
-  return serialSeedOf(leaf.type, leaf.props as { content?: unknown; serial?: unknown; gs1?: unknown });
-}
-
-/** The object with its content as the printer first emits it: a counter starts at its seed. */
-export function asEmitted<T extends { type: string; props?: object }>(obj: T): T {
-  const props = obj.props as { content?: unknown } | undefined;
-  if (typeof props?.content !== "string") return obj;
-  const seed = serialSeedOf(obj.type, props);
-  return seed === undefined || seed === props.content ? obj : { ...obj, props: { ...props, content: seed } };
+  const entry = getEntry(leaf.type);
+  return entry?.serialisable === true ? entry.serialSeedOf?.(leaf.props) : undefined;
 }
 
 /** The props of a leaf on one label of a row, a counter counting on from the first label. */
 export function propsOnRow(leaf: LeafObject, labelIndex: number, labelCount: number): LeafObject["props"] {
   return rowSerialProps(leaf.props as object, rowSeedOf(leaf), labelIndex, labelCount) as LeafObject["props"];
+}
+
+/** The leaf with the content its emitter sends: a counter starts at its seed. */
+export function asEmitted<T extends { type: string; props?: object }>(obj: T): T {
+  const props = obj.props as { content?: unknown } | undefined;
+  if (typeof props?.content !== "string") return obj;
+  const seed = getEntry(obj.type)?.serialSeedOf?.(props as never);
+  return seed === undefined || seed === props.content ? obj : { ...obj, props: { ...props, content: seed } };
 }
 
 export { isGs1Active };

@@ -58,7 +58,11 @@
 - `packages/core/src/lib/quietZone.ts`（静区过窄）
 - `src/lib/barcodeEncodePreflight.test.ts`（校验位告警的测试）
 
-进度（0.9.122）：还没接。离版预检里那一支（`entry.quietZoneModules` → `quietZoneFindings`）与 `barcode1d.ts`、`code128.ts` 的静区模块数一起做才有意义，`preflight.ts` 这一处还牵着 serialSeedOf 与 `asEmitted` 的改法。上游 `src/lib/preflight.test.ts` 里 7 例静区用例、2 例 serial 种子用例就是这一步的验收，现在跑会挂，暂不引。
+进度（0.10.2）：这一组已补齐。`quietZone.ts` 本来就与上游一致，缺的是接线：`barcode1d` 统一挂 `quietZoneModules`（Code 128 按 ISO/IEC 15417 取 10 个模块），`preflight` 在离版检查之后按实测条宽再判静区，量不出来（`boundsAreApprox`）就不猜。为此补了「测量来自样例条」的标记 `MeasuredFootprint.sample`：`barcodeDims` 在退回样例内容量尺寸时打上它，`BarcodeObject` 也把展示样例的那次测量标出来，静区检查据此跳过样条。
+
+`serialSeedOf` 也一并收到各类型自己的入口上：text 与 1D 各自给起始值，`asEmitted`/`propsOnRow` 从 `entry.serialSeedOf` 读，不再在 registry 里按类型分叉，空 `^FD` 的判定改成 `isBlankBarcodeContent`（只认真正空串）。`markerValueFindings` 的缓存键改成「这个字段读到的变量 + 一次打印读几条记录」，改别的变量不再让它的告警失效。
+
+测试：`src/lib/preflight.test.ts` 106 例（含 7 例静区、2 例种子）、`src/lib/barcodeEncodePreflight.test.ts` 17 例、`src/registry/serialField.test.ts` 40 例全绿；全量 7413 通过 / 1 skip（449 文件），e2e 64 通过。
 
 ### 画布交互
 
