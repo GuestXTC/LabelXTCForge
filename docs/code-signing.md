@@ -113,3 +113,51 @@ certutil -addstore -f Root "LabelXTCForge-selfsigned.cer"
 ```
 
 自签名只对导入过该根证书的机器有效，SmartScreen 仍会按声誉判断，不能替代 OV/EV。
+
+## 3. 应用内更新（Tauri updater）
+
+这是第三套密钥，**与上面两种签名无关、也不能互相替代**：Authenticode 只影响 Windows 是否信任 exe，updater 校验的是 minisign `.sig`，用来确认「这个更新包是我发的」。
+
+当前配置（`src-tauri/tauri.conf.json`）：
+
+- `plugins.updater.endpoints` = `https://github.com/GuestXTC/LabelXTCForge/releases/latest/download/latest.json`
+- `plugins.updater.pubkey` = 本仓库自己的 minisign 公钥（`4D7A7042 8CAFD76D`）
+- `bundle.createUpdaterArtifacts` = `true`，构建时额外产出 `*.nsis.zip` 与 `*.nsis.zip.sig`
+
+密钥对（**不入库**，由维护者单独保管）：
+
+```powershell
+# 生成一次即可；丢了或密码忘了就无法再签发更新，只能让所有客户端重装
+pnpm tauri signer generate -w <密钥目录>\labelxtcforge-updater.key -p <密码> --ci
+```
+
+CI 需要两个 secret，值来自上面生成的文件：
+
+| Secret | 内容 |
+| --- | --- |
+| `TAURI_SIGNING_PRIVATE_KEY` | `labelxtcforge-updater.key` 的**全文**（字符串形式，不是路径） |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | 生成时设的密码 |
+
+`release.yml` 里 `tauri-action` 已经带上这两个 secret，并在 `updaterJsonPreferNsis: true` 下自动把 `latest.json` 传到 Release。**注意 `latest.json` 只从 `releases/latest` 提供**，所以 0.x 版本发布时不要点成「latest」以外的状态，否则旧客户端查不到更新。
+
+本地出包也必须带密钥，否则 `createUpdaterArtifacts: true` 会让构建在签名环节失败：
+
+```powershell
+$env:TAURI_SIGNING_PRIVATE_KEY = '<密钥文件路径>'
+$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = '<密码>'
+pnpm tauri build --bundles nsis
+```
+
+### 与 SignPath 的顺序问题
+
+`tauri build` 是在签名之前跑的，所以产出的 `*.nsis.zip` 里装的是**未做 Authenticode 签名**的 setup.exe。两种处理方式，任选其一：
+
+- 接受：更新包内的安装程序未签名，用户下载后 UAC 仍显示未知发布者，但 updater 的 `.sig` 校验通过，不会被中间人替换。
+- 严格：SignPath 返回已签名 exe 后，用它重新打 zip，再用同一个 minisign 私钥重签 `.sig`，然后上传替换：
+
+```powershell
+Compress-Archive -Path 'signed\LabelXTCForge_0.9.116_x64-setup.exe' -DestinationPath 'LabelXTCForge_0.9.116_x64-setup.nsis.zip' -Force
+pnpm tauri signer sign -f 'LabelXTCForge_0.9.116_x64-setup.nsis.zip' -k <密钥文件> -p <密码>
+```
+
+重签后 `latest.json` 里的 `signature` 字段也要同步替换成新 `.sig` 的内容，`url` 指向同一个 zip 资产；否则客户端会因签名不匹配拒绝安装。

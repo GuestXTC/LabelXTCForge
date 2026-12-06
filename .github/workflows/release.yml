@@ -112,6 +112,10 @@ jobs:
           curl -fsSL "https://nodejs.org/dist/${V}/node-${V}-darwin-x64.tar.gz" | tar xz -C "$RUNNER_TEMP"
           echo "ZPLAB_SEA_NODE=$RUNNER_TEMP/node-${V}-darwin-x64/bin/node" >> "$GITHUB_ENV"
 
+      # 顺序敏感：这里产出的 .sig 签的是**未做 Authenticode 签名**的 exe。
+      # 接入 SignPath 后，必须在返回已签名 exe 之后用同样的 minisign 私钥重签
+      # （tauri signer sign -f <已签名 exe>），并重写 latest.json 的 signature，
+      # 否则客户端会因签名不匹配拒绝安装。详见 docs/code-signing.md 第 3 节。
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
