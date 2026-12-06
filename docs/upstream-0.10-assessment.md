@@ -27,6 +27,14 @@
 
 进度（0.9.121）：这一组已补齐。`rowSlots` 30 例、`join` 8 例、`separateRow` 33 例全通过；生成器换成 0.10 版（按排切行、短排整排成自己的格式、`^FN"prompt"` 随声明发出、计数器按到达的标签步进），`e2e/labelsAcross.spec.ts` 6 例在 Chromium 里全绿。为让副本拖动时跟手，`LabelCanvas` 接回了 0.10 的 `movingCopiesRef`：拖动源对象时副本随同一偏移走，不必等提交。
 
+进度（0.9.122）：解析与锚定这组也补齐。
+
+- 字段里写 `^RF`/`^WT` 时，那块 `^FD` 是标签内容、不画图：解析器记 `field.encodesTag`，收尾时清掉字段类型并把命令连同注释留在原件里，编辑旁边的对象时标签字节照原样输出。整页重生成会给出「画了图的字段里有 ^RF 或 ^WT」这条损失原因，不再静默丢字节。补 `discardOpenField` 里清 `encodesTag` 的一行，是「^RF 之后又来一个 ^FO」那两条用例挂掉的原因。
+- 没有 `^FO`/`^FT` 的字段（含只有一个 `^GB`/`^GFA` 的段）现在也带对象跨度，原样重放；编辑它时整页重生成并提示「没有 ^FO 或 ^FT 的字段」。
+- 锚点改成「先算未取整原点、再取整点」（`wholeDot`），图形的 footprint 由 registry 的 `anchorBox` 钩子给出：box/ellipse 是 props 宽高，image 是字节补齐后的 ^GF 宽与纵横高，line 是 `^GB`/`^GD` 实际画的那个框。`emittedAnchor` 用同一套算，生成器的 home 位移与离版预检因此和打印完全一致——上一轮为此保留的旧 `shiftObjectsByHome` 补丁随之退场。
+- `walkHostCommands` 加 `REPLAY_BUDGET`（50 万次重放上限）与 `RECALL_DEPTH`（64 层递归），一个自乘的存储格式不再把走查拖死。
+- 测试：`hostCommands` 9 例、`zplGenerator.hostCommands` 32 例、`zplImportService`（core 21 / app 215）、`zplImportService.storedGraphics` 108 例、`emittedAnchor` 全部转绿；另补 `src/lib/preflight.anchorRounding.test.ts` 3 例锁住取整落点。全量 7375 通过 / 1 skip，e2e 64 通过。
+
 ### 打印时提示取值（Prompt at print）
 
 - `src/components/Output/PrintForm.tsx`、`printFormSubmit.ts`
@@ -49,6 +57,8 @@
 
 - `packages/core/src/lib/quietZone.ts`（静区过窄）
 - `src/lib/barcodeEncodePreflight.test.ts`（校验位告警的测试）
+
+进度（0.9.122）：还没接。离版预检里那一支（`entry.quietZoneModules` → `quietZoneFindings`）与 `barcode1d.ts`、`code128.ts` 的静区模块数一起做才有意义，`preflight.ts` 这一处还牵着 serialSeedOf 与 `asEmitted` 的改法。上游 `src/lib/preflight.test.ts` 里 7 例静区用例、2 例 serial 种子用例就是这一步的验收，现在跑会挂，暂不引。
 
 ### 画布交互
 

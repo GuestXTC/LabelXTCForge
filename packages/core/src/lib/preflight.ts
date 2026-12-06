@@ -5,7 +5,7 @@ import {
   offLabelPlacement,
   type ObjectBoundsCtx,
 } from "./objectBounds";
-import { emittedAnchorDots } from "./emittedAnchor";
+import { atEmittedOrigin, emittedAnchorDots } from "./emittedAnchor";
 import { resolveDeviceFontId } from "./customFonts";
 import { suspiciousCharDetail } from "./suspiciousChars";
 import { GS1_GS, parseGs1ToSegments, typedGs1Parts, typedGs1Shape, validateGs1Segment, validateGs1SegmentResolved } from "./gs1";
@@ -361,7 +361,8 @@ export function computePreflight(
       continue;
     }
     const content = getObjectStringContent(leaf);
-    const box = objectBoundsDots(leaf, ctx);
+    // The printer puts the origin on a whole dot, so measure the box from there.
+    const box = objectBoundsDots(atEmittedOrigin(leaf, ctx), ctx);
     const textProps = leaf.type === "text"
       ? (leaf.props as { fontId?: string; printerFontName?: string })
       : undefined;
@@ -375,7 +376,7 @@ export function computePreflight(
       leaf.type === "text" && content !== undefined && isPrintedBlank(content, deviceFontId);
     if (!blankText) {
       const placement = offLabelPlacement(
-        emittedAnchorDots(leaf, ctx, box),
+        emittedAnchorDots(leaf, ctx),
         box,
         ctx.label,
         inkRunsLeftOfAnchor(leaf),

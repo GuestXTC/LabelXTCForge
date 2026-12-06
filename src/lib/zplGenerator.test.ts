@@ -1851,6 +1851,42 @@ describe('generateZPL — variable bindings', () => {
     expect(out).toContain('^FN5^FDABC^FS');
     expect(out.match(/\^FN5/g)?.length).toBe(1); // inline only, no header dup
   });
+
+  describe('the ^FN prompt', () => {
+    const asked = { ...variable, prompt: 'Sku code 2' };
+    const embedding = { ...textObj, id: 'obj-2', props: { ...props(textObj), content: 'PRE«sku»POST' } } as unknown as LabelObject;
+
+    it('declares the prompt at the slot of a single-bind field', () => {
+      expect(generateZPL(BASE_LABEL, [textObj], [asked])).toContain('^FN7"Sku code 2"^FDABC-123^FS');
+    });
+
+    it('declares the prompt at the slot an embed reads', () => {
+      const zpl = generateZPL(BASE_LABEL, [embedding], [asked]);
+      expect(zpl).toContain('^FN7"Sku code 2"^FDABC-123^FS');
+      expect(zpl).toContain('^FDPRE#7#POST');
+    });
+
+    it.each([['single-bind', textObj], ['embed', embedding]])('comes back from the export of a %s field', (_shape, object) => {
+      const out = generateZPL(BASE_LABEL, [object], [asked]);
+      const { objects, variables } = parseSingle(out);
+      expect(variables).toMatchObject([{ fnNumber: 7, defaultValue: 'ABC-123', prompt: 'Sku code 2' }]);
+      expect(generateZPL(BASE_LABEL, objects, variables)).toContain('^FN7"Sku code 2"^FDABC-123^FS');
+    });
+  });
+});
+
+describe('a rotated QR code whose content does not encode', () => {
+  const label: LabelConfig = { widthMm: 100, heightMm: 60, dpmm: 8 };
+  // 8000 characters do not encode, so no graphic exists and the field emits as ^BQ.
+  const code = { id: 'v1', name: 'CODE', fnNumber: 1, defaultValue: 'A'.repeat(8000) };
+  const qr = { id: 'q', type: 'qrcode', x: 10, y: 80, rotation: 90, props: { content: '«CODE»', magnification: 4, errorCorrection: 'M', model: 2, rotation: 'R' } } as unknown as LabelObject;
+  const held = [{ objects: [qr], storedFormatPath: 'E:JOB.ZPL', storedFormatDelivery: 'setup' as const }];
+
+  it('recalls the slot with the QR prefix from the stored format', () => {
+    const job = generateMultiPageZPL(label, held, [{ ...code, defaultValue: 'OK' }], [code]);
+    expect(job).toContain('^FN1');
+    expect(job).toContain('MA,OK');
+  });
 });
 
 describe('generateBatchZpl', () => {
@@ -1900,6 +1936,26 @@ describe('generateBatchZpl', () => {
     expect(template).toContain('^FN1^FS');
     expect(template).not.toContain('^FN1^FD');
     expect(result).toContain('^FN1^FDA1^FS');
+  });
+
+  it('stores the prompt in the format and omits it from the recall', () => {
+    const variables = [
+      { id: 'v1', name: 'sku', fnNumber: 1, defaultValue: 'DEF', prompt: 'Sku 23' },
+      { id: 'v2', name: 'lot', fnNumber: 2, defaultValue: 'L0', prompt: 'Lot' },
+    ];
+    const embed = {
+      id: 'e', type: 'text', x: 10, y: 30, rotation: 0,
+      props: { content: 'LOT:«lot»', fontHeight: 30, fontWidth: 0, rotation: 'N' },
+    } as unknown as LabelObject;
+    const result = generateBatchZpl(baseLabel, [textObj('sku'), embed], variables,
+      { headers: ['sku', 'lot'], rows: [['A1', 'L9']] }, { bindings: { v1: 'sku', v2: 'lot' } });
+    const template = batchTemplateOf(result);
+    expect(template).toContain('^FN1"Sku 23"^FS');
+    expect(template).toContain('^FN2"Lot"^FS');
+    const recall = result.slice(template.length);
+    expect(recall).toContain('^FN1^FDA1^FS');
+    expect(recall).toContain('^FN2^FDL9^FS');
+    expect(recall).not.toContain('"');
   });
 
   it('keeps the ^FD default for unmapped variables in both binding shapes', () => {
@@ -2585,5 +2641,86 @@ describe('generateZPL — ^FT graphic anchors (bottom corner, spec p.205)', () =
       { fieldJustify: 'R' }));
     expect(zpl).toContain('^FT178,130,1'); // x 50 + ceil(121/8)*8 = 178; y 70 + 60
     expect(zpl).not.toContain('^FT171'); // not 50 + raw 121
+  });
+});
+
+describe('generateZPL — a fractional position emits a whole-dot origin', () => {
+  // A position from an older file can carry a half dot.
+  const at = (zpl: string, dx = 0.5, dy = 0.5) =>
+    parseSingle(zpl, 8).objects.map((o) => ({ ...o, x: o.x + dx, y: o.y + dy })) as LabelObject[];
+  const fractionalOrigins = (zpl: string) =>
+    [...zpl.matchAll(/\^F[OT](-?[\d.]+),(-?[\d.]+)/g)].filter((m) => /\./.test(`${m[1]}${m[2]}`));
+
+  it.each([
+    ['box', '^XA^FO100,50^GB200,100,3,B,0^FS^XZ', '^FO101,51^GB200,100,3,B,0^FS'],
+    ['ellipse', '^XA^FO100,50^GE100,80,3,B^FS^XZ', '^FO101,51^GE100,80,3,B^FS'],
+    ['horizontal line', '^XA^FO100,50^GB300,3,3^FS^XZ', '^FO101,51^GB300,3,3'],
+    ['vertical line', '^XA^FO100,50^GB3,300,3^FS^XZ', '^FO101,51^GB3,300,3'],
+    ['diagonal line', '^XA^FO100,50^GD80,60,3,B,L^FS^XZ', '^FO101,51^GD80,60,3,B,L^FS'],
+    ['^FT box', '^XA^FT100,150^GB200,100,3,B,0^FS^XZ', '^FT101,151^GB200,100,3,B,0^FS'],
+    ['^FT right-justified box', '^XA^FT300,150,1^GB200,100,3,B,0^FS^XZ', '^FT301,151,1^GB200,100,3,B,0^FS'],
+  ])('%s', (_name, src, expected) => {
+    const zpl = generateZPL(BASE_LABEL, at(src));
+    expect(zpl).toContain(expected);
+    expect(fractionalOrigins(zpl)).toEqual([]);
+  });
+
+  it.each([
+    ['line at 180°', 180, '^FO-199,51^GB300,3,3'],
+    ['line at 270°', 270, '^FO101,-249^GB3,300,3'],
+  ])('%s', (_name, angle, expected) => {
+    const [line] = at(angle === 180 ? '^XA^FO100,50^GB300,3,3^FS^XZ' : '^XA^FO100,50^GB3,300,3^FS^XZ');
+    const zpl = generateZPL(BASE_LABEL, [{ ...line, props: { ...props(line), angle } } as LabelObject]);
+    expect(zpl).toContain(expected);
+    expect(fractionalOrigins(zpl)).toEqual([]);
+  });
+
+  it('image', () => {
+    const zpl = generateZPL(BASE_LABEL, [{
+      id: 'g', type: 'image', x: 100.5, y: 50.5, rotation: 0, positionType: 'FO',
+      props: { imageId: '', widthDots: 120, heightDots: 60, threshold: 128,
+        storedAs: { device: 'R', name: 'LOGO', embedInZpl: false } },
+    }] as unknown as LabelObject[]);
+    expect(zpl).toContain('^FO101,51^XGR:LOGO.GRF,1,1^FS');
+  });
+
+  it.each([
+    ['Code 128', '^XA^FO100,50^BCN,100,Y,N,N^FD12345678^FS^XZ'],
+    ['QR code', '^XA^FO100,50^BQN,2,4^FDQA,HELLO^FS^XZ'],
+    ['Data Matrix', '^XA^FO100,50^BXN,5,200^FDHELLO^FS^XZ'],
+  ])('%s', (_name, src) => {
+    const exact = generateZPL(BASE_LABEL, at(src, 0, 0));
+    const zpl = generateZPL(BASE_LABEL, at(src));
+    expect(fractionalOrigins(zpl)).toEqual([]);
+    // Half a dot rounds up, so the origin moves one dot right and down.
+    const [, x0, y0] = defined(exact.match(/\^F[OT](-?\d+),(-?\d+)/));
+    expect(zpl).toMatch(new RegExp(`\\^F[OT]${Number(x0) + 1},${Number(y0) + 1}\\b`));
+  });
+
+  it('a home offset keeps a field whose origin rounds to 0', () => {
+    // 9.7 - 10 = -0.3 rounds to ^FO0, inside the home edge.
+    const box = { id: 'b', type: 'box', x: 9.7, y: 20, rotation: 0,
+      props: { width: 100, height: 50, thickness: 2, filled: false, color: 'B', rounding: 0 } };
+    const zpl = generateZPL({ ...BASE_LABEL, labelHomeX: 10 }, [box] as unknown as LabelObject[]);
+    expect(zpl).toContain('^FO0,20^GB100,50,2,B,0^FS');
+  });
+
+  it('a home offset drops a line whose box starts left of the home', () => {
+    const line = { id: 'l', type: 'line', x: 60, y: 50, rotation: 0,
+      props: { angle: 180, length: 200, thickness: 3, color: 'B' } };
+    const zpl = generateZPL({ ...BASE_LABEL, labelHomeX: 10 }, [line] as unknown as LabelObject[]);
+    expect(zpl).not.toContain('^GB200');
+  });
+
+  it('a home offset keeps an ^FT text whose baseline stays on the label', () => {
+    const text = parseSingle('^XA^FT50,60^A0N,30,30^FDHi^FS^XZ', 8).objects as LabelObject[];
+    expect(defined(text[0]).y).toBeLessThan(45);
+    expect(generateZPL({ ...BASE_LABEL, labelHomeY: 45 }, text)).toContain('^FT50,15');
+  });
+
+  it('a box and a text at the same fractional x emit the same x', () => {
+    const objects = at('^XA^FO100,50^GB200,100,3,B,0^FS^FO100,200^A0N,30,30^FDHi^FS^XZ');
+    const xs = [...generateZPL(BASE_LABEL, objects).matchAll(/\^FO(-?[\d.]+),/g)].map((m) => m[1]);
+    expect(xs).toEqual(['101', '101']);
   });
 });

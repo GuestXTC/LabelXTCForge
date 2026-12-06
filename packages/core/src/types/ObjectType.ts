@@ -137,6 +137,8 @@ export interface ObjectTypeCore<P extends object = object> {
   ) => PreflightProducerResult[];
   /** Only for barcodes; checks the resolved content, the value that prints. */
   valuePreflight?: (content: string) => PreflightProducerResult[];
+  /** 仅图形使用：^FO/^FT 锚定的那一块footprint（左上角 + 宽高）。 */
+  anchorBox?: (obj: LabelObjectBase & { props: P }) => { x: number; y: number; width: number; height: number };
 }
 
 // The UI half (ObjectTypeUi, ObjectPanelsMap) lives in registry/panelTypes.ts:

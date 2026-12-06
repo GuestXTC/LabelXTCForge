@@ -114,6 +114,11 @@ export const BARCODE_1D_TYPES: ReadonlySet<string> = new Set(
   (Object.keys(ObjectRegistry) as LeafType[]).filter((t) => ObjectRegistry[t].barcodeClass === '1d'),
 );
 
+/** Graphic types whose ^FO/^FT origin comes from their `anchorBox`. */
+export const GRAPHIC_ANCHOR_TYPES: ReadonlySet<string> = new Set(
+  (Object.keys(ObjectRegistry) as LeafType[]).filter((t) => ObjectRegistry[t].anchorBox !== undefined),
+);
+
 /** True when the symbology ties its locked height to the module, so a width drag moves the height as well. */
 export const heightFollowsModule = (entry: (typeof ObjectRegistry)[LeafType] | undefined): boolean =>
   !!entry?.heightLocked && entry.moduleWidthProp !== undefined;

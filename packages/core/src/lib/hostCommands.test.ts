@@ -56,6 +56,7 @@ describe("hostCommandAsks", () => {
     expect(dataOf("^XA^FH_^FN1^FD_45H^FS^HV1,20,H,E^XZ^XA^FN1^FDx^XZ^XA^HV1,20,H,E^XZ")).toEqual([["EH"], []]);
     expect(dataOf("^XA^FN1^FDa^FS^FDb^FS^FN1^SNx^FS^HV1,20,H,E^XZ")).toEqual([["a"]]);
     expect(dataOf("^XA^FN1^FDaH^FS^FN1^FV^FS^HV1,20,H,E^XZ")).toEqual([["aH"]]);
+    expect(dataOf(`^XA^FN1"Lot number"^FDone^FS^HV1,20,H,E^XZ`)).toEqual([["one"]]);
     expect(dataOf("^XA^FN1^FDa\r\nb^FS^HV1,20,H,E^XZ")).toEqual([["ab"]]);
     expect(dataOf("^XA^DFR:A.ZPL^FS^FN1^FDstored^FS^HV1,20,H,E^XZ^XA^XFR:A.ZPL^FS^FN1^FDfilled^FS^XZ^XA^XFR:A.ZPL^FS^XZ")).toEqual([["stored", "filled"], ["stored"]]);
   });
@@ -67,5 +68,28 @@ describe("hostCommandAsks", () => {
     expect(dataOf("^XA^FH_^FN1^FD_E4H^FS^HV1,2,H,E^XZ")).toEqual([["\ufffdH"]]);
     expect(dataOf("^XA^FH_^FN1^FD\u00e4_45^FS^HV1,2,H,E^HV1,3,H,E^XZ")).toEqual([["\u00e4"], ["\u00e4E"]]);
     expect(dataOf("^XA^DFR:A.ZPL^FS^FN1^FDabc^FS^HV1,2,H,E^XZ^XA^XFR:A.ZPL^FS^FN1^FDabd^FS^XZ")).toEqual([["ab"]]);
+  });
+});
+
+describe("a frame that recalls another frame more than once", () => {
+  const stored = (name: string, body: string) => `^XA^DFR:${name}.ZPL^FS${body}^XZ`;
+  const recalled = (name: string) => `^XFR:${name}.ZPL^FS`;
+
+  it("ends the walk at its replay budget and reports the document unheld", () => {
+    const levels = Array.from({ length: 20 }, (_, i) => stored(`F${i + 1}`, recalled(`F${i}`).repeat(2)));
+    const zpl = [stored("F0", "^FO1,1^FDx^FS"), ...levels, `^XA${recalled("F20")}^XZ`].join("\n");
+    expect(walkHostCommands(zpl).held).toBe(false);
+  });
+
+  it("ends a chain of recalls too deep to follow and reports the document unheld", () => {
+    const levels = Array.from({ length: 5000 }, (_, i) => stored(`F${i + 1}`, recalled(`F${i}`)));
+    const zpl = [stored("F0", "^FO1,1^FDx^FS"), ...levels, `^XA${recalled("F5000")}^XZ`].join("\n");
+    expect(walkHostCommands(zpl).held).toBe(false);
+  });
+
+  it("keeps a document held when each row recalls one frame", () => {
+    const rows = Array.from({ length: 1000 }, () => `^XA${recalled("F0")}^FN1^FDrow^FS^XZ`);
+    const zpl = [stored("F0", "^FO1,1^FN1^FS".repeat(50)), ...rows].join("\n");
+    expect(walkHostCommands(zpl).held).toBe(true);
   });
 });
