@@ -26,7 +26,9 @@ import { formatLabelMetaComment, labelMetaOf } from './zplLabelMeta';
 import { designAsPageLabel, jmDensityOf } from '../types/LabelConfig';
 import type { ClockOffset, CustomFontMapping, JmDensity, LabelConfig, PageLabel } from '../types/LabelConfig';
 import type { ZplEmitContext } from '../types/ZplEmit';
-import type { Variable } from '../types/Variable';
+import { baseVariableOf, type DesignVariable, type PrintedVariable, type Variable } from '../types/Variable';
+import { printedPage, printedRow, type PrintedRow, type RepeatCtx } from './repeatCopies';
+import { repeatCopySource } from './repeatCopyId';
 import { exportableLeaves, isGroup, pageLabelConfig, type LabelObject, type LeafObject, type Page } from '../types/Group';
 import { isOverlayConsistent, MIN_DF_SPAN, MIN_JM_SPAN, type DfSpan, type FormatHead, type JmSpan, type OverlayFrame, type UploadSegment } from './zplOverlay/overlay';
 import type { SourceSpan } from './zplParser/types';
@@ -51,6 +53,9 @@ function emitFieldBody(obj: LeafObject, emitCtx: ZplEmitContext): string {
 /** ^FO x/y maximum (spec p. 201). */
 const FO_MAX = 32000;
 const ZERO_FRAME: OverlayFrame = { homeX: 0, homeY: 0, top: 0 };
+
+/** Whether the bytes close their own field, so a copy may follow without a `^FS`. */
+const endsField = (zpl: string): boolean => /\^FS\s*$/i.test(zpl);
 
 /** An unpositioned ^FN declaration prints as a stray field at the origin (ZD230), so it
  *  parks at the farthest point ^FO can address and still supplies the ^FE default. What the
@@ -229,6 +234,12 @@ export function generateMultiPageZplWithMap(
   pages: Page[],
   variables: readonly Variable[] = [],
 ): { text: string; spans: EmitSpan[]; blocks: SourceSpan[] } {
+  // Before any walk, so replay, upload ledger and regeneration share one object list.
+  const printed = pages.map((p) => {
+    const { page, row } = printedPage(p, label, variables);
+    return { page, row: askedWhereEmitted(pageLabelConfig(label, p), row) };
+  });
+  pages = printed.map((p) => p.page);
   let out = '';
   const spans: EmitSpan[] = [];
   const blocks: SourceSpan[] = [];
@@ -240,11 +251,11 @@ export function generateMultiPageZplWithMap(
   let wireUnknown = false;
   const ledger = uploadLedger(pages);
   const shippedFonts = new Set<string>();
-  pages.forEach((p, pageIndex) => {
+  printed.forEach(({ page: p, row }, pageIndex) => {
     const pageLabel = pageLabelConfig(label, p);
     const carried = new Set((p.overlay?.segments ?? []).flatMap((seg) => (seg.kind === 'upload' ? [seg.key] : [])));
     const policy = ledger.policyFor(carried);
-    const regenPage = () => generateZplBlock(pageLabel, p.objects, variables, undefined, policy.omit, shippedFonts);
+    const regenPage = () => generateZplBlock(pageLabel, row, undefined, policy.omit, shippedFonts);
     const recallPath = recallOnlyPath(pageLabel);
     if (recallPath !== undefined) {
       // The printer holds the format, so the job keeps only the uploads it still ships and fills every slot.
@@ -252,7 +263,7 @@ export function generateMultiPageZplWithMap(
       ledger.settle(carried, regen.uploads ?? []);
       if (out.length > 0 && !out.endsWith('\n')) out += '\n';
       const base = out.length;
-      const { recalls } = planRecalls(pageLabel, p.objects, variables, NO_ROWS, NO_BINDINGS);
+      const { recalls } = planRecalls(pageLabel, row.objects, row.variables, NO_ROWS, NO_BINDINGS);
       out += `${regen.preamble ?? ''}${recallBlock(recallPath, recallFields(recalls), recallHostCommands(pageLabel, 'first'))}`;
       blocks.push({ start: base, end: out.length });
       wireUnknown = true;
@@ -260,7 +271,7 @@ export function generateMultiPageZplWithMap(
     }
     let emitted: PageBlock;
     try {
-      emitted = emitPageBlock(pageLabel, p, variables, policy, shippedFonts);
+      emitted = emitPageBlock(pageLabel, p, row.variables, policy, shippedFonts);
     } catch (err) {
       // A throw here is an unexpected bug, not an expected inconsistency (those
       // are handled internally); warn instead of failing silently, then regenerate.
@@ -624,12 +635,12 @@ function linkedOrderChanged(segmentObjectOrder: readonly string[], exportable: r
 function emitPageBlock(
   label: PageLabel,
   page: Page,
-  variables: readonly Variable[] = [],
+  variables: readonly PrintedVariable[] = [],
   /** Absent for a lone block, which then replays every upload it holds. */
   policy?: UploadPolicy,
   shippedFonts?: Set<string>,
 ): PageBlock {
-  const regen = () => generateZplBlock(label, page.objects, variables, undefined, policy?.omit, shippedFonts);
+  const regen = () => generateZplBlock(label, { objects: page.objects, variables }, undefined, policy?.omit, shippedFonts);
   const overlay = page.overlay;
   if (!overlay || !isOverlayConsistent(overlay)) return regen();
 
@@ -646,10 +657,16 @@ function emitPageBlock(
   if (linkedOrderChanged(segmentObjectOrder, exportable)) return regen();
   const segmentLiveOrder = segmentObjectOrder.filter((id) => exportableById.has(id));
   // New objects are appended after all segments, so they must sit at the model
-  // tail. If a segment-linked object follows a new one in model order, appending
-  // would reorder it; fall back to full regeneration (model order).
+  // tail. A copy prints right behind the segment of the leaf it repeats,
+  // unless that segment holds the end of its format, then it goes to the tail.
+  const insideFormat = new Set(overlay.segments.flatMap((s) => (s.kind === 'object' && !/\^XZ/i.test(s.text) ? [s.objectId] : [])));
+  const segmentBehind = (l: LabelObject): string | undefined => {
+    const source = repeatCopySource(l.id);
+    return source !== null && insideFormat.has(source) ? source : undefined;
+  };
   let sawNew = false;
   for (const l of exportable) {
+    if (segmentBehind(l) !== undefined) continue;
     if (!segmentIds.has(l.id)) sawNew = true;
     else if (sawNew) return regen();
   }
@@ -728,6 +745,14 @@ function emitPageBlock(
   // block's ^CW sits after the field. Aliasing is a whole-document
   // normalization that only the model generator needs.
   const dirtyShiftedById = new Map(dirtyShifted.map((o) => [o.id, o]));
+  const newFields = newShifted.filter((o): o is LeafObject => !isGroup(o));
+  const copiesBehind = new Map<string, LeafObject[]>();
+  const tailFields: LeafObject[] = [];
+  for (const field of newFields) {
+    const source = segmentBehind(field);
+    if (source === undefined) tailFields.push(field);
+    else copiesBehind.set(source, [...(copiesBehind.get(source) ?? []), field]);
+  }
 
   const out: string[] = [];
   let spans: ObjectSpan[] = [];
@@ -746,6 +771,8 @@ function emitPageBlock(
     if (headerLines.length > 0) push(`${headerLines.join(sep)}${sep}`);
   };
 
+  const generatedBody = (leaf: LeafObject): string => emitFieldBody(leaf, emitCtx).replaceAll('\n', sep);
+
   const replayedUploads: string[] = [];
   for (const [i, seg] of overlay.segments.entries()) {
     if (seg.kind !== 'object') {
@@ -759,33 +786,36 @@ function emitPageBlock(
     // object segment
     const live = exportableById.get(seg.objectId);
     if (!live) continue; // deleted or hidden
-    if (!live.dirty && !binarySegIds.has(seg.objectId)) {
-      const start = offset;
-      push(seg.text);
-      spans.push({ objectId: seg.objectId, start, end: offset });
-      continue;
-    }
-    emitHeaderOnce(); // template/clock header precedes the first regenerated field
+    const copies = copiesBehind.get(seg.objectId) ?? [];
+    const replays = !live.dirty && !binarySegIds.has(seg.objectId);
+    if (!replays || copies.length > 0) emitHeaderOnce(); // template/clock header precedes the first regenerated field
     const shifted = dirtyShiftedById.get(seg.objectId);
-    if (shifted && !isGroup(shifted)) {
+    let body: string | undefined;
+    if (replays) body = seg.text;
+    else if (shifted && !isGroup(shifted)) body = generatedBody(shifted);
+    if (body !== undefined) {
       const start = offset;
-      push(emitFieldBody(shifted, emitCtx).replaceAll('\n', sep));
+      push(body);
       spans.push({ objectId: seg.objectId, start, end: offset });
+      // A field that only the end of its format closed needs `^FS` before the copy behind it.
+      if (copies.length > 0 && !endsField(body)) push('^FS');
+    }
+    for (const copy of copies) {
+      push(sep);
+      const start = offset;
+      push(generatedBody(copy));
+      spans.push({ objectId: copy.id, start, end: offset });
     }
   }
 
   let result = out.join('');
 
-  if (newShifted.length > 0) {
+  if (tailFields.length > 0) {
     const entries: { objectId?: string; text: string }[] = [];
     if (!headerEmitted && headerLines.length > 0) {
       entries.push(...headerLines.map((text) => ({ text })));
     }
-    for (const o of newShifted) {
-      if (!isGroup(o)) {
-        entries.push({ objectId: o.id, text: emitFieldBody(o, emitCtx).replaceAll('\n', sep) });
-      }
-    }
+    for (const o of tailFields) entries.push({ objectId: o.id, text: generatedBody(o) });
     const block = entries.map((e) => e.text).join(sep);
     // New fields go inside the block, just before ^XZ. ZPL command letters are
     // case-insensitive; check the common uppercase form first, then a regex on
@@ -860,23 +890,27 @@ function planRecalls(
 ): { template: PageBlock; path: string; recalls: RecallEntry[] } {
   const identity = (s: string) => s;
   const recallOnly = recallOnlyPath(label) !== undefined;
+  // Copies of a repeating object take slots too, each with the counter of its label.
+  const row = emittedRow(objects, { label, variables });
+  const printedObjects = row.objects;
+  const printedVariables = row.variables;
   // Only leaves that emit an ^FN in the stored template may donate their
   // transform: an excluded or home-dropped leaf or a rotated QR shipped as
   // ^GFA would stamp a foreign encoding onto the surviving co-consumer.
   const shifted = shiftObjectsByHome(
-    objects, label.labelHomeX ?? 0, label.labelHomeY ?? 0, label.labelTop ?? 0, label, variables,
+    printedObjects, label.labelHomeX ?? 0, label.labelHomeY ?? 0, label.labelTop ?? 0, label, printedVariables,
   );
   const leaves = exportableLeaves(shifted).filter(
-    (o) => !(qrPrintsAsGraphic(o) && resolveContentPreview(getObjectStringContent(o) ?? '', variables)),
+    (o) => !(qrPrintsAsGraphic(o) && resolveContentPreview(getObjectStringContent(o) ?? '', printedVariables)),
   );
   // Same shifted tree the template's own header pass classifies; the donor
   // filter above is the narrower "emits an ^FN" question.
-  const batchBuckets = fnConsumerBuckets(shifted, variables);
+  const batchBuckets = fnConsumerBuckets(shifted, printedVariables);
   const modeDFns = batchBuckets.modeDExclusive;
   const plain128Fns = batchBuckets.plainExclusive;
   const plainSharedFns = batchBuckets.plainShared;
   const entries: RecallEntry[] = [];
-  for (const v of variables) {
+  for (const v of printedVariables) {
     const colIdx = boundColumnIndex(v, dataset, columnMapping);
     if (colIdx === -1 && !recallOnly) continue;
     // Apply the bound field's ^FD transform (QR prefix, UPC-E compaction, GS1
@@ -886,7 +920,7 @@ function planRecalls(
     const bound = leaves.find((o) => {
       const c = getObjectStringContent(o);
       if (c === undefined) return false;
-      const cls = classifyField(c, variables);
+      const cls = classifyField(c, printedVariables);
       return cls.kind === "single" && cls.variable.id === v.id;
     });
     // A template-embedded mode-D or plain-^BC slot has no bound transform but
@@ -912,7 +946,7 @@ function planRecalls(
   const bareFns = new Set(entries.map((e) => e.fn));
   const path = recallOnlyPath(label) ?? (label.storedFormatPath && isRecallableFormatPath(label.storedFormatPath) ? label.storedFormatPath : BATCH_TEMPLATE_PATH);
   // Only the field questions are stored, the recall asks the rest, so no question goes out twice.
-  const template = generateZplBlock({ ...label, storedFormatPath: path, hostCommands: splitHostCommands(label.hostCommands).field }, objects, variables, bareFns);
+  const template = generateZplBlock({ ...label, storedFormatPath: path, hostCommands: splitHostCommands(label.hostCommands).field }, row, bareFns);
   // A recall for a slot the stored format never declares prints as a stray field (ZD230).
   const stored = declaredSlots(template.block);
   return { template, path, recalls: entries.filter((e) => stored.has(e.fn)) };
@@ -1016,16 +1050,45 @@ function shiftObjectsByHome(
  *  generator and selection copy so the two never drift. Applies the label
  *  home/top shift (dropping negative origins) and the template/clock emit
  *  context, but emits no ^XA / label config / ^XZ. */
-export function planFieldEmission(
-  label: PageLabel,
-  objects: LabelObject[],
-  variables: readonly Variable[] = [],
-  bareFnSlots?: ReadonlySet<number>,
-): { headerLines: string[]; bodies: EmittedBody[] } {
+const shiftedByLabelHome = (label: PageLabel, objects: LabelObject[], variables: readonly Variable[]): LabelObject[] =>
+  shiftObjectsByHome(objects, label.labelHomeX ?? 0, label.labelHomeY ?? 0, label.labelTop ?? 0, label, variables);
+
+/** The fields that take a slot in a stored format: a rotated QR prints as a graphic. */
+const slotLeaves = (shifted: LabelObject[]): LeafObject[] =>
+  exportableLeaves(shifted).filter((o) => !qrPrintsAsGraphic(o));
+
+/** The row with each prompt on the first label whose field takes a slot. */
+function askedWhereEmitted(label: PageLabel, row: PrintedRow): PrintedRow {
+  if (!row.variables.some((v) => v.prompt !== undefined)) return row;
+  const emitted = slotLeaves(shiftedByLabelHome(label, row.objects, row.variables));
+  const read = new Set(emitted.flatMap((leaf) => extractTemplateRefs(getObjectStringContent(leaf) ?? '')));
+  const asked = new Set<Variable>();
+  const asking = new Set<PrintedVariable>();
+  for (const v of row.variables) {
+    const base = baseVariableOf(v);
+    if (base.prompt === undefined || read.has(base.name) || !read.has(v.name) || asked.has(base)) continue;
+    asked.add(base);
+    asking.add(v);
+  }
+  return asking.size === 0 ? row : { ...row, variables: row.variables.map((v) => (asking.has(v) ? { ...v, prompt: baseVariableOf(v).prompt } : v)) };
+}
+
+const emittedRow = (objects: LabelObject[], ctx: RepeatCtx & { label: PageLabel }, reach?: number): PrintedRow => askedWhereEmitted(ctx.label, printedRow(objects, ctx, reach));
+
+/** Template header lines plus the per-object field bodies, shared by the full
+ *  generator and selection copy so the two never drift. Applies the label
+ *  home/top shift (dropping negative origins) and the template/clock emit
+ *  context, but emits no ^XA / label config / ^XZ. */
+export function planFieldEmission(label: PageLabel, objects: LabelObject[], variables: readonly DesignVariable[] = []): { headerLines: string[]; bodies: EmittedBody[] } {
+  return planRowEmission(label, emittedRow(objects, { label, variables }));
+}
+
+function planRowEmission(label: PageLabel, row: PrintedRow, bareFnSlots?: ReadonlySet<number>): { headerLines: string[]; bodies: EmittedBody[] } {
   const homeX = label.labelHomeX ?? 0;
   const homeY = label.labelHomeY ?? 0;
   const top = label.labelTop ?? 0;
-  const shifted = shiftObjectsByHome(objects, homeX, homeY, top, label, variables);
+  const { variables } = row;
+  const shifted = shiftObjectsByHome(row.objects, homeX, homeY, top, label, variables);
 
   const { headerLines, emitCtx } = planTemplateHeader(shifted, label, variables, { homeX, homeY, top }, bareFnSlots);
 
@@ -1052,11 +1115,12 @@ export function trimTrailingEmptySlots(slots: readonly string[]): string[] {
 export function generateZPL(
   label: LabelConfig,
   objects: LabelObject[],
-  variables: readonly Variable[] = [],
+  variables: readonly DesignVariable[] = [],
 ): string {
   // Public single-block entry: callers own the page scope (generateMultiPageZPL
   // folds ^JM itself, the app passes currentPageLabel), so the brand starts here.
-  return generateZplBlock(designAsPageLabel(label), objects, variables).block;
+  const pageLabel = designAsPageLabel(label);
+  return generateZplBlock(pageLabel, emittedRow(objects, { label: pageLabel, variables })).block;
 }
 
 /** Model emit plus the format head it wrote. The head is exact by construction
@@ -1064,8 +1128,7 @@ export function generateZPL(
  *  bytes, so the offsets survive it. */
 function generateZplBlock(
   label: PageLabel,
-  objects: LabelObject[],
-  variables: readonly Variable[] = [],
+  row: PrintedRow,
   bareFnSlots?: ReadonlySet<number>,
   omitUploads?: ReadonlySet<string>,
   /** Shared across a document's blocks so a font ships once. A replayed block's own ~DY stays invisible to it, which costs size only. */
@@ -1087,7 +1150,7 @@ function generateZplBlock(
     shippedFonts.add(storageKey(m.path));
   }
 
-  const uploads = graphicUploadLines(objects, omitUploads && ((key) => !omitUploads.has(key)));
+  const uploads = graphicUploadLines(row.objects, omitUploads && ((key) => !omitUploads.has(key)));
   lines.push(...uploads.lines);
 
   // ~SD is immediate (not EEPROM), emit before ^XA so it applies to this label.
@@ -1222,7 +1285,7 @@ function generateZplBlock(
     lines.push(`^CF${slots.join(",")}`);
   }
 
-  const { headerLines, bodies } = planFieldEmission(label, objects, variables, bareFnSlots);
+  const { headerLines, bodies } = planRowEmission(label, row, bareFnSlots);
   lines.push(...headerLines);
   const bodyIdByLine = new Map<number, string>();
   for (const b of bodies) {

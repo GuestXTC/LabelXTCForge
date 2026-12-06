@@ -137,11 +137,13 @@ export function getEntry(type: string): (typeof ObjectRegistry)[LeafType] | unde
 }
 
 /** The start value of a counter this type offers, undefined for a static field.
+ *  Only text and 1D barcodes carry a counter; a 2D symbol holds its payload verbatim.
  *  GS1 carriers keep their content verbatim (an alnum seed filter would eat the
  *  >8 FNC1), and a template seed is left for the generator to resolve. */
 function rowSeedOf(leaf: LeafObject): string | undefined {
   const entry = getEntry(leaf.type);
   if (!entry || entry.serialisable === false) return undefined;
+  if (leaf.type !== "text" && !BARCODE_1D_TYPES.has(leaf.type)) return undefined;
   const props = leaf.props as { content?: unknown; serial?: unknown; gs1?: unknown };
   if (typeof props.content !== "string" || !props.serial || props.gs1) return undefined;
   if (hasTemplateMarkers(props.content)) return undefined;
