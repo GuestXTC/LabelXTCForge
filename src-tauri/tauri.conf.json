@@ -29,9 +29,9 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEYzNTVGNUIzRjVERjQyMQpSV1FoOUYwL1cxODFEMW4xcVZYZndYVWlwM3lyaGYrK3FpSWN5cjBxanM1ZDdVR3B4a3Y2Y0ZsTAo=",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVCODBBQzEwMUM0NzFBQ0EKUldUS0drY2NFS3lBVzAvRlZrQUNIdEd1czFJdjFrQkg2eTlCek1kRGF6Q0xETTA5VERrSkxDQWgK",
       "endpoints": [
-        "https://github.com/u8array/ZPLab/releases/latest/download/latest.json"
+        "https://github.com/GuestXTC/LabelXTCForge/releases/latest/download/latest.json"
       ]
     }
   },
@@ -49,7 +49,7 @@
         "mimeType": "application/x-zplab"
       }
     ],
-    "createUpdaterArtifacts": false,
+    "createUpdaterArtifacts": true,
     "publisher": "GuestXTC",
     "copyright": "© 2026 u8array（原版 ZPLab）· 定制修改 © 2026 GuestXTC",
     "license": "MIT",
@@ -99,3 +99,4 @@
     }
   }
 }
+
