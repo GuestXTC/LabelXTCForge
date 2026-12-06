@@ -961,6 +961,13 @@ export function storedFormatSlots(label: PageLabel, objects: LabelObject[], vari
   return declaredSlots(planRecalls(label, objects, variables, NO_ROWS, NO_BINDINGS).template.block);
 }
 
+/** The variables whose fields take a slot in the page's stored format, one per label of a row. */
+export function storedFormatSlotVariables(label: PageLabel, objects: LabelObject[], variables: readonly DesignVariable[]): PrintedVariable[] {
+  const row = printedRow(objects, { label, variables });
+  const declared = declaredSlots(planRecalls(label, row.objects, row.variables, NO_ROWS, NO_BINDINGS).template.block);
+  return row.variables.filter((v) => declared.has(v.fnNumber)).sort((a, b) => a.fnNumber - b.fnNumber);
+}
+
 /** A slot takes its row value, or its default when no row or no column supplies one. */
 function recallFields(recalls: readonly RecallEntry[], row?: readonly string[]): string[] {
   // fdField applies ^FH hex-escape for ^/~ so fields don't terminate early.
