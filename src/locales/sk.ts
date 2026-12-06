@@ -477,6 +477,7 @@ const sk = {
     blockTooNarrow: 'Blok príliš úzky',
     barcodeTooSmall: 'Modul príliš malý',
     checkDigitMismatch: 'Chybná kontrolná číslica',
+    barcodeQuietZone: 'Tichá zóna príliš úzka',
     textOverset: 'Text orezaný',
     imageMissing: 'Chýba obrázok',
     emptyContent: 'Pole prázdne',

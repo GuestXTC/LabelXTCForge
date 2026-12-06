@@ -477,6 +477,7 @@ const es = {
     blockTooNarrow: 'Bloque demasiado estrecho',
     barcodeTooSmall: 'Módulo demasiado pequeño',
     checkDigitMismatch: 'Dígito de control incorrecto',
+    barcodeQuietZone: 'Zona de silencio demasiado estrecha',
     textOverset: 'Texto recortado',
     imageMissing: 'Falta imagen',
     emptyContent: 'Campo vacío',

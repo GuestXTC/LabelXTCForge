@@ -477,6 +477,7 @@ const lv = {
     blockTooNarrow: 'Bloks pārāk šaurs',
     barcodeTooSmall: 'Modulis pārāk mazs',
     checkDigitMismatch: 'Nepareizs kontrolcipars',
+    barcodeQuietZone: 'Klusā zona pārāk šaura',
     textOverset: 'Teksts apgriezts',
     imageMissing: 'Attēls trūkst',
     emptyContent: 'Lauks tukšs',

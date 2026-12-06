@@ -477,6 +477,7 @@ const sr = {
     blockTooNarrow: 'Блок превише узак',
     barcodeTooSmall: 'Модул превише мали',
     checkDigitMismatch: 'Погрешна контролна цифра',
+    barcodeQuietZone: 'Тиха зона преуска',
     textOverset: 'Tekst odsečen',
     imageMissing: 'Slika nedostaje',
     emptyContent: 'Поље празно',

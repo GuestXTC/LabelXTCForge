@@ -477,6 +477,7 @@ const et = {
     blockTooNarrow: 'Plokk liiga kitsas',
     barcodeTooSmall: 'Moodul liiga väike',
     checkDigitMismatch: 'Vale kontrollnumber',
+    barcodeQuietZone: 'Vaikne tsoon liiga kitsas',
     textOverset: 'Tekst lõigatud',
     imageMissing: 'Pilt puudub',
     emptyContent: 'Väli tühi',

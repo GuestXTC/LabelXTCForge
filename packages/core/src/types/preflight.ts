@@ -23,6 +23,8 @@ export const PREFLIGHT_SEVERITY = {
   barcodeTooSmall: 'warning',
   // The printer recomputes the check digit, so the symbol scans as a different number than the one typed.
   checkDigitMismatch: 'warning',
+  // The bars sit too close to the label edge for a scanner to find the symbol's start or stop.
+  barcodeQuietZone: 'warning',
   textOverset: 'warning',
   // Warning, not error like blockTooNarrow, although both print blank: image
   // bytes may still be hydrating from storage, so the state can self-resolve.

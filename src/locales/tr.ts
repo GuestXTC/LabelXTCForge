@@ -477,6 +477,7 @@ const tr = {
     blockTooNarrow: 'Blok çok dar',
     barcodeTooSmall: 'Modül çok küçük',
     checkDigitMismatch: 'Hatalı kontrol hanesi',
+    barcodeQuietZone: 'Sessiz bölge çok dar',
     textOverset: 'Metin kesildi',
     imageMissing: 'Resim eksik',
     emptyContent: 'Alan boş',

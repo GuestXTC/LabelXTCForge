@@ -477,6 +477,7 @@ const he = {
     blockTooNarrow: 'בלוק צר מדי',
     barcodeTooSmall: 'מודול קטן מדי',
     checkDigitMismatch: 'ספרת ביקורת שגויה',
+    barcodeQuietZone: 'אזור שקט צר מדי',
     textOverset: 'טקסט חתוך',
     imageMissing: 'תמונה חסרה',
     emptyContent: 'שדה ריק',

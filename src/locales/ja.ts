@@ -477,6 +477,7 @@ const ja = {
     blockTooNarrow: 'ブロックが狭すぎる',
     barcodeTooSmall: 'モジュールが小さすぎる',
     checkDigitMismatch: 'チェックディジットが不正',
+    barcodeQuietZone: 'クワイエットゾーンが狭すぎる',
     textOverset: 'テキスト切れ',
     imageMissing: '画像なし',
     emptyContent: '空欄',

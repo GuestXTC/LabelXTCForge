@@ -473,6 +473,7 @@ const ca = {
     blockTooNarrow: 'Bloc massa estret',
     barcodeTooSmall: 'Mòdul massa petit',
     checkDigitMismatch: 'Dígit de control incorrecte',
+    barcodeQuietZone: 'Zona de silenci massa estreta',
     textOverset: 'Text retallat',
     imageMissing: 'Falta la imatge',
     emptyContent: 'El camp és buit',

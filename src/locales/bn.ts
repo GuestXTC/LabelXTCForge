@@ -474,6 +474,7 @@ const bn = {
     blockTooNarrow: 'ব্লক খুব সরু',
     barcodeTooSmall: 'মডিউল খুব ছোট',
     checkDigitMismatch: 'ভুল চেক সংখ্যা',
+    barcodeQuietZone: 'কোয়ায়েট জোন খুব সরু',
     textOverset: 'টেক্সট ক্লিপ করা হয়েছে',
     imageMissing: 'ছবি অনুপস্থিত',
     emptyContent: 'মাঠ ফাঁকা',

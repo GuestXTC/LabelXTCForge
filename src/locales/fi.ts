@@ -477,6 +477,7 @@ const fi = {
     blockTooNarrow: 'Lohko liian kapea',
     barcodeTooSmall: 'Moduuli liian pieni',
     checkDigitMismatch: 'Väärä tarkistusnumero',
+    barcodeQuietZone: 'Hiljainen alue liian kapea',
     textOverset: 'Teksti katkaistu',
     imageMissing: 'Kuva puuttuu',
     emptyContent: 'Kenttä tyhjä',

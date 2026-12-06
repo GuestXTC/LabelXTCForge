@@ -477,6 +477,7 @@ const ar = {
     blockTooNarrow: 'الكتلة ضيقة جداً',
     barcodeTooSmall: 'الوحدة صغيرة جداً',
     checkDigitMismatch: 'رقم تحقق خاطئ',
+    barcodeQuietZone: 'المنطقة الهادئة ضيقة جداً',
     textOverset: 'نص مقتطع',
     imageMissing: 'الصورة مفقودة',
     emptyContent: 'الحقل فارغ',

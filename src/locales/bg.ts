@@ -477,6 +477,7 @@ const bg = {
     blockTooNarrow: 'Блокът е твърде тесен',
     barcodeTooSmall: 'Модулът е твърде малък',
     checkDigitMismatch: 'Грешна контролна цифра',
+    barcodeQuietZone: 'Тихата зона е твърде тясна',
     textOverset: 'Текст отрязан',
     imageMissing: 'Липсва изображение',
     emptyContent: 'Полето е празно',

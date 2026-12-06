@@ -477,6 +477,7 @@ const ro = {
     blockTooNarrow: 'Bloc prea îngust',
     barcodeTooSmall: 'Modul prea mic',
     checkDigitMismatch: 'Cifră de control greșită',
+    barcodeQuietZone: 'Zonă de liniște prea îngustă',
     textOverset: 'Text trunchiat',
     imageMissing: 'Imagine lipsă',
     emptyContent: 'Câmp gol',

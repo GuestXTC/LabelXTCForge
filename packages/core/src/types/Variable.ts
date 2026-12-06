@@ -1,10 +1,14 @@
 import { z } from "zod";
 import { CLOCK_BODY_RE } from "./clockMarker";
 import { CTRL_BODY_RE } from "./controlKey";
+import { markedForLabel, unmarked } from "./LabelMark";
+import { LABELS_ACROSS_MAX } from "./LabelConfig";
 
 /** Classic ZPL ^FN bounds; newer firmware allows more but stay portable. */
 export const FN_NUMBER_MIN = 1;
 export const FN_NUMBER_MAX = 99;
+/** The last slot ^FN takes, spec p.200. */
+const FN_SOURCE_MAX = 9999;
 
 export const variableSchema = z.object({
   id: z.string(),
@@ -12,9 +16,64 @@ export const variableSchema = z.object({
   fnNumber: z.number().int().min(FN_NUMBER_MIN).max(FN_NUMBER_MAX),
   defaultValue: z.string(),
   comment: z.string().optional(),
+  prompt: z.string().optional(),
 });
 
 export type Variable = z.infer<typeof variableSchema>;
+
+/** A variable as a print holds it, with its source on a row of separate labels. */
+export type PrintedVariable = Variable & { source?: { variable: Variable; labelIndex: number } };
+
+/** A variable no label derived, the only kind a row may derive from. */
+export type DesignVariable = Variable & { source?: never };
+
+/** The id of the variable a printed one derives from. */
+export const bindingId = (variable: Pick<PrintedVariable, "id" | "source">): string => variable.source?.variable.id ?? variable.id;
+
+/** The variable a printed one derives from. */
+export const baseVariableOf = (variable: PrintedVariable): Variable => variable.source?.variable ?? variable;
+
+/** The index of the label whose record the variable reads. */
+export const labelIndexOf = (variable: Pick<PrintedVariable, "source">): number => variable.source?.labelIndex ?? 0;
+
+/** How many records a print reads, one more than the highest label index. */
+export const recordsRead = (variables: readonly PrintedVariable[]): number => variables.reduce((n, v) => Math.max(n, labelIndexOf(v) + 1), 1);
+
+// The slots of a label lie above every slot of the label before, so a slot names its variable without the design.
+// A full row of LABELS_ACROSS_MAX labels reaches ^FN1999, inside the 0 to 9999 of the spec, p.200.
+const ROW_FN_STEP = FN_NUMBER_MAX + 1;
+
+/** The slot the label at `labelIndex` of a row has for a slot of the design. */
+export const slotOnLabel = (fnNumber: number, labelIndex: number): number => labelIndex * ROW_FN_STEP + fnNumber;
+
+/** The slot of the design and the label a slot of a row stands for, null for any other slot. */
+export function rowSlotOf(fnNumber: number): { fnNumber: number; labelIndex: number } | null {
+  const labelIndex = Math.floor(fnNumber / ROW_FN_STEP);
+  const base = fnNumber % ROW_FN_STEP;
+  return labelIndex >= 1 && labelIndex < LABELS_ACROSS_MAX && isUsableSlot(base) ? { fnNumber: base, labelIndex } : null;
+}
+
+/** Whether a source may write the slot, from `FN_NUMBER_MIN` to `FN_SOURCE_MAX`. */
+export const isWritableSlot = (fnNumber: number): boolean => Number.isInteger(fnNumber) && fnNumber >= FN_NUMBER_MIN && fnNumber <= FN_SOURCE_MAX;
+
+/** The name a variable takes from its slot where the source gives none. */
+export const defaultVariableName = (fnNumber: number): string => `field_${fnNumber}`;
+
+/** The name of a variable whose slot moved. A name taken from the slot follows it. */
+export const nameOnSlot = (name: string, from: number, to: number): string => (name === defaultVariableName(from) ? defaultVariableName(to) : name);
+
+/** The variable the label at `labelIndex` of a row prints, with a slot of its own. Only the first label asks its prompt. */
+export function variableOnLabel(variable: DesignVariable, labelIndex: number): PrintedVariable {
+  if (labelIndex === 0) return variable;
+  const { prompt: _asked, ...rest } = variable;
+  return {
+    ...rest,
+    id: markedForLabel(variable.id, labelIndex),
+    name: markedForLabel(variable.name, labelIndex),
+    fnNumber: slotOnLabel(variable.fnNumber, labelIndex),
+    source: { variable, labelIndex },
+  };
+}
 
 export interface VariableInput {
   /** Kept when given: a file's column mapping addresses the variable by it. */
@@ -24,6 +83,34 @@ export interface VariableInput {
   /** Explicit slot. When omitted, the store assigns the next free number. */
   fnNumber?: number;
   comment?: string;
+  prompt?: string;
+}
+
+/** Length of the quoted ^FN parameter, spec p.200. */
+export const PROMPT_MAX_LENGTH = 255;
+
+/** A blank text counts as no prompt. */
+const asksNothing = (prompt: string): boolean => prompt.trim() === "";
+
+/** The quoted ^FN parameter takes ASCII letters, the digits 1 to 9 and spaces, and needs a non-space character. */
+export function isValidVariablePrompt(prompt: string): boolean {
+  return prompt.length <= PROMPT_MAX_LENGTH && /^[A-Za-z1-9 ]+$/.test(prompt) && !asksNothing(prompt);
+}
+
+/** Whether a caller's prompt has to be refused. */
+export function isRefusedPrompt(prompt: string | undefined): boolean {
+  return prompt !== undefined && !asksNothing(prompt) && !isValidVariablePrompt(prompt);
+}
+
+/** The variable with this prompt, or without the prompt field for a blank text. */
+export function withPrompt(variable: Variable, prompt: string): Variable {
+  const { prompt: _previous, ...rest } = variable;
+  return asksNothing(prompt) ? rest : { ...rest, prompt };
+}
+
+/** Whether two states of a variable generate the same ZPL. */
+export function emitsSameBytes(before: Variable, after: Variable): boolean {
+  return before.fnNumber === after.fnNumber && before.defaultValue === after.defaultValue && before.prompt === after.prompt;
 }
 
 /** Lowest unused fnNumber in [1, 99], or null when all 99 taken. */
@@ -49,6 +136,8 @@ export function isValidVariableName(name: string): boolean {
   if (/[«»\n]/.test(trimmed)) return false;
   if (CLOCK_BODY_RE.test(trimmed)) return false;
   if (CTRL_BODY_RE.test(trimmed)) return false;
+  // The mark names the variable of another label on a row.
+  if (unmarked(trimmed) !== null) return false;
   return true;
 }
 

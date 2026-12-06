@@ -477,6 +477,7 @@ const de = {
     blockTooNarrow: 'Block zu schmal',
     barcodeTooSmall: 'Modul zu klein',
     checkDigitMismatch: 'Falsche Prüfziffer',
+    barcodeQuietZone: 'Ruhezone zu schmal',
     textOverset: 'Text beschnitten',
     imageMissing: 'Bild fehlt',
     emptyContent: 'Feld ist leer',

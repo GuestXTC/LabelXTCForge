@@ -477,6 +477,7 @@ const hu = {
     blockTooNarrow: 'Blokk túl keskeny',
     barcodeTooSmall: 'Modul túl kicsi',
     checkDigitMismatch: 'Hibás ellenőrző számjegy',
+    barcodeQuietZone: 'Csendes zóna túl keskeny',
     textOverset: 'Szöveg vágva',
     imageMissing: 'Kép hiányzik',
     emptyContent: 'Mező üres',

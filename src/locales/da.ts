@@ -477,6 +477,7 @@ const da = {
     blockTooNarrow: 'Blok for smal',
     barcodeTooSmall: 'Modul for lille',
     checkDigitMismatch: 'Forkert kontrolciffer',
+    barcodeQuietZone: 'Stillezone for smal',
     textOverset: 'Tekst afskåret',
     imageMissing: 'Billede mangler',
     emptyContent: 'Felt tomt',

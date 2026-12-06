@@ -477,6 +477,7 @@ const nl = {
     blockTooNarrow: 'Blok te smal',
     barcodeTooSmall: 'Module te klein',
     checkDigitMismatch: 'Onjuist controlecijfer',
+    barcodeQuietZone: 'Rustzone te smal',
     textOverset: 'Tekst afgesneden',
     imageMissing: 'Afbeelding ontbreekt',
     emptyContent: 'Veld leeg',

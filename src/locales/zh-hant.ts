@@ -477,6 +477,7 @@ const zhHant = {
     blockTooNarrow: '區塊太窄',
     barcodeTooSmall: '模組太小',
     checkDigitMismatch: '檢查碼錯誤',
+    barcodeQuietZone: '靜區太窄',
     textOverset: '文字截斷',
     imageMissing: '圖像缺失',
     emptyContent: '欄位為空',

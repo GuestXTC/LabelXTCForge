@@ -474,6 +474,7 @@ const vi = {
     blockTooNarrow: 'Khối quá hẹp',
     barcodeTooSmall: 'Mô-đun quá nhỏ',
     checkDigitMismatch: 'Sai số kiểm tra',
+    barcodeQuietZone: 'Vùng lặng quá hẹp',
     textOverset: 'Đã cắt bớt văn bản',
     imageMissing: 'Thiếu hình ảnh',
     emptyContent: 'Trường trống',

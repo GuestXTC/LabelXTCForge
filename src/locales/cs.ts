@@ -477,6 +477,7 @@ const cs = {
     blockTooNarrow: 'Blok příliš úzký',
     barcodeTooSmall: 'Modul příliš malý',
     checkDigitMismatch: 'Chybná kontrolní číslice',
+    barcodeQuietZone: 'Klidová zóna příliš úzká',
     textOverset: 'Text oříznut',
     imageMissing: 'Chybí obrázek',
     emptyContent: 'Pole prázdné',

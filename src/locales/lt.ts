@@ -477,6 +477,7 @@ const lt = {
     blockTooNarrow: 'Blokas per siauras',
     barcodeTooSmall: 'Modulis per mažas',
     checkDigitMismatch: 'Neteisingas kontrolinis skaitmuo',
+    barcodeQuietZone: 'Tylioji zona per siaura',
     textOverset: 'Tekstas apkarpytas',
     imageMissing: 'Trūksta vaizdo',
     emptyContent: 'Laukas tuščias',

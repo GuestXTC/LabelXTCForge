@@ -474,6 +474,7 @@ const ru = {
     blockTooNarrow: 'Блок слишком узкий',
     barcodeTooSmall: 'Модуль слишком мал',
     checkDigitMismatch: 'Неправильная контрольная цифра',
+    barcodeQuietZone: 'Тихая зона слишком узкая',
     textOverset: 'Текст обрезан',
     imageMissing: 'Изображение отсутствует',
     emptyContent: 'Поле пусто',

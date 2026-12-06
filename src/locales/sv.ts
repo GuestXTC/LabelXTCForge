@@ -477,6 +477,7 @@ const sv = {
     blockTooNarrow: 'Block för smalt',
     barcodeTooSmall: 'Modul för liten',
     checkDigitMismatch: 'Fel kontrollsiffra',
+    barcodeQuietZone: 'Tyst zon för smal',
     textOverset: 'Text avklippt',
     imageMissing: 'Bild saknas',
     emptyContent: 'Fält tomt',

@@ -477,6 +477,7 @@ const fa = {
     blockTooNarrow: 'بلوک خیلی باریک',
     barcodeTooSmall: 'ماژول خیلی کوچک',
     checkDigitMismatch: 'رقم کنترل نادرست',
+    barcodeQuietZone: 'ناحیه سکوت خیلی باریک',
     textOverset: 'متن برش‌خورده',
     imageMissing: 'تصویر ناموجود',
     emptyContent: 'فیلد خالی',

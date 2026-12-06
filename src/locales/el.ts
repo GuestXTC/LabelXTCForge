@@ -477,6 +477,7 @@ const el = {
     blockTooNarrow: 'Πλαίσιο πολύ στενό',
     barcodeTooSmall: 'Μονάδα πολύ μικρή',
     checkDigitMismatch: 'Λάθος ψηφίο ελέγχου',
+    barcodeQuietZone: 'Ζώνη ησυχίας πολύ στενή',
     textOverset: 'Κείμενο αποκόπηκε',
     imageMissing: 'Λείπει εικόνα',
     emptyContent: 'Πεδίο κενό',

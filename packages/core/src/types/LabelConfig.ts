@@ -235,6 +235,8 @@ export const labelConfigSchema = z.object({
     .object({
       count: z.number().int().min(1).max(LABELS_ACROSS_MAX),
       gapMm: z.number().min(0),
+      /** Every label of the row is a label of its own, so a repeating counter counts on from label to label. */
+      separate: z.boolean().optional(),
     })
     .optional(),
   /** Emit x,y,1 (^FO/^FT) for right-justified 1D barcodes so the PRINTER

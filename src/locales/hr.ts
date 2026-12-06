@@ -477,6 +477,7 @@ const hr = {
     blockTooNarrow: 'Blok preuzak',
     barcodeTooSmall: 'Modul premali',
     checkDigitMismatch: 'Pogrešna kontrolna znamenka',
+    barcodeQuietZone: 'Mirna zona preuska',
     textOverset: 'Tekst odrezan',
     imageMissing: 'Slika nedostaje',
     emptyContent: 'Polje prazno',

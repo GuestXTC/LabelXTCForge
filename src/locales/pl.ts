@@ -477,6 +477,7 @@ const pl = {
     blockTooNarrow: 'Blok zbyt wąski',
     barcodeTooSmall: 'Moduł zbyt mały',
     checkDigitMismatch: 'Błędna cyfra kontrolna',
+    barcodeQuietZone: 'Strefa ciszy zbyt wąska',
     textOverset: 'Tekst przycięty',
     imageMissing: 'Brak obrazu',
     emptyContent: 'Pole puste',

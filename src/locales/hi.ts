@@ -474,6 +474,7 @@ const hi = {
     blockTooNarrow: 'ब्लॉक बहुत संकीर्ण',
     barcodeTooSmall: 'मॉड्यूल बहुत छोटा है',
     checkDigitMismatch: 'गलत जांच अंक',
+    barcodeQuietZone: 'क्वाइट ज़ोन बहुत संकीर्ण',
     textOverset: 'पाठ काटा गया',
     imageMissing: 'छवि गायब है',
     emptyContent: 'फ़ील्ड खाली है',

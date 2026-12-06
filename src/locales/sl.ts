@@ -477,6 +477,7 @@ const sl = {
     blockTooNarrow: 'Blok preozek',
     barcodeTooSmall: 'Modul premajhen',
     checkDigitMismatch: 'Napačna kontrolna števka',
+    barcodeQuietZone: 'Tiho območje preozko',
     textOverset: 'Besedilo odrezano',
     imageMissing: 'Slika manjka',
     emptyContent: 'Polje prazno',

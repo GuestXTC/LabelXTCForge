@@ -477,6 +477,7 @@ const no = {
     blockTooNarrow: 'Blokk for smal',
     barcodeTooSmall: 'Modul for liten',
     checkDigitMismatch: 'Feil kontrollsiffer',
+    barcodeQuietZone: 'Stillesone for smal',
     textOverset: 'Tekst avkortet',
     imageMissing: 'Bilde mangler',
     emptyContent: 'Felt tomt',

@@ -477,6 +477,7 @@ const en = {
     blockTooNarrow: 'Block too narrow',
     barcodeTooSmall: 'Module too small',
     checkDigitMismatch: 'Wrong check digit',
+    barcodeQuietZone: 'Quiet zone too narrow',
     textOverset: 'Text clipped',
     imageMissing: 'Image missing',
     emptyContent: 'Field is empty',
