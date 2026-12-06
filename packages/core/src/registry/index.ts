@@ -4,6 +4,7 @@ import { hasTemplateMarkers } from '../lib/fnTemplate';
 import { gs1CarrierFor, planGs1Fd } from '../lib/gs1Plan';
 import type { LeafObject, LeafType, ObjectRegistryMap } from './leafObject';
 import { resolveContentSpec, type ContentSpec } from './contentSpec';
+import { rowSerialProps, serialSeed } from './serialField';
 import type { CtrlParity } from '../lib/markerResolve';
 import { withChipPass } from './zplHelpers';
 
@@ -133,6 +134,23 @@ export function emitsFieldJustify(type: string, emit1dZJustify = false): boolean
 export function getEntry(type: string): (typeof ObjectRegistry)[LeafType] | undefined {
   if (!Object.hasOwn(ObjectRegistry, type)) return undefined;
   return (ObjectRegistry as Record<string, (typeof ObjectRegistry)[LeafType] | undefined>)[type];
+}
+
+/** The start value of a counter this type offers, undefined for a static field.
+ *  GS1 carriers keep their content verbatim (an alnum seed filter would eat the
+ *  >8 FNC1), and a template seed is left for the generator to resolve. */
+function rowSeedOf(leaf: LeafObject): string | undefined {
+  const entry = getEntry(leaf.type);
+  if (!entry || entry.serialisable === false) return undefined;
+  const props = leaf.props as { content?: unknown; serial?: unknown; gs1?: unknown };
+  if (typeof props.content !== "string" || !props.serial || props.gs1) return undefined;
+  if (hasTemplateMarkers(props.content)) return undefined;
+  return serialSeed(props.content, resolveContentSpec(entry.contentSpec, leaf.props));
+}
+
+/** The props of a leaf on one label of a row, a counter counting on from the first label. */
+export function propsOnRow(leaf: LeafObject, labelIndex: number, labelCount: number): LeafObject["props"] {
+  return rowSerialProps(leaf.props as object, rowSeedOf(leaf), labelIndex, labelCount) as LeafObject["props"];
 }
 
 export { isGs1Active };

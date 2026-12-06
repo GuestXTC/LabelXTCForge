@@ -11,7 +11,9 @@ import {
 } from "../types/Variable";
 import { dbSourceRefSchema, type DbSourceRef } from "../types/DataSource";
 import type { LabelObject } from "../types/Group";
-import { pageHostCommands } from "../types/Group";
+import { pageHostCommands, withoutRepeat } from "../types/Group";
+import { LABEL_MARK, unmarkedString } from "../types/LabelMark";
+import { designIdSchema } from "./repeatCopyId";
 import { blockOverlaySchema, overlayText, type BlockOverlay } from "./zplOverlay/overlay";
 import { reconstructLegacyBlockHeads, storedFormatPathOf } from "./zplHeadScan";
 import { visitLeavesInPages, foldSerialLeaf, fixTlc39SlotsLeaf, bindSingleMarkerLeaf, migrateGs1DatabarLeaf, safeUniqueNameById } from "./objectTree";
@@ -58,7 +60,20 @@ export interface DesignFile {
 // Split into separate schemas so a leaf missing its `props` or a group
 // missing its `children` fails validation. `groupSchema` is wrapped in
 // z.lazy so the recursion through `labelObjectSchema` resolves.
-const leafSchema = labelObjectBaseSchema.extend({
+// A copy is told from a design object by its id, so a file whose object reads as a copy is refused.
+const designObjectSchema = labelObjectBaseSchema.extend({ id: designIdSchema });
+
+// A variable id of another label of a row is refused, its name is repaired on load.
+const designVariableSchema = variableSchema.extend({
+  id: unmarkedString(`A variable id must not end in ${LABEL_MARK} and a number, which names the variable of another label on a row.`),
+});
+
+//   * leaves carry `props` and have no `children`,
+//   * groups carry `children` and have no `props` (their `type` is 'group').
+// Split into separate schemas so a leaf missing its `props` or a group
+// missing its `children` fails validation. `groupSchema` is wrapped in
+// z.lazy so the recursion through `labelObjectSchema` resolves.
+const leafSchema = designObjectSchema.extend({
   type: z.string().refine((t) => t !== 'group', {
     message: "Leaf objects cannot have type 'group'",
   }),
@@ -66,9 +81,10 @@ const leafSchema = labelObjectBaseSchema.extend({
 });
 
 const groupSchema: z.ZodType<unknown> = z.lazy(() =>
-  labelObjectBaseSchema.extend({
+  designObjectSchema.extend({
     type: z.literal('group'),
-    children: z.array(labelObjectSchema),
+    // Only a top-level object repeats, so a mark inside a group drops on load.
+    children: z.array(labelObjectSchema).transform((children) => children.map((c) => withoutRepeat(c as LabelObject))),
   }),
 );
 
@@ -96,7 +112,7 @@ const designFileSchema = z.object({
   schemaVersion: z.literal([3, 4, 5, 6]),
   label: labelConfigSchema,
   pages: z.array(pageSchema),
-  variables: z.array(variableSchema).optional(),
+  variables: z.array(designVariableSchema).optional(),
   csvMapping: columnMappingSchema.optional(),
   // Comfort metadata only: a malformed pointer drops instead of rejecting
   // the whole design (same policy as a broken overlay).

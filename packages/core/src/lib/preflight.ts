@@ -23,6 +23,8 @@ import { fnConsumerBuckets, isModeDLeaf } from "./gs1ModeDFns";
 import { slotEncodingConflicts } from "./slotConflicts";
 import { isPrintedBlank } from "./zebraTextLayout";
 import { resolveTextMode } from "../registry/text";
+import { designIdOf, exportableCopies, isRepeatCopy } from "./repeatCopyId";
+import type { PrintedRow } from "./repeatCopies";
 import type { ColumnMapping, Variable } from "../types/Variable";
 import type { Unit } from "./units";
 import {
@@ -539,4 +541,40 @@ export function templateFieldFindings(
     });
   }
   return out;
+}
+
+/** Copy findings under their source's id, once per kind, skipping what `own` already holds. */
+export function copyFindingsBySource(copyFindings: readonly PreflightFinding[], own: readonly PreflightFinding[]): PreflightFinding[] {
+  const seen = new Set(own.map((f) => `${f.kind}:${f.objectId}`));
+  return copyFindings.flatMap((f) => {
+    const objectId = designIdOf(f.objectId);
+    const key = `${f.kind}:${objectId}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ ...f, objectId }];
+  });
+}
+
+/** Findings of the design's objects and of the copies on other labels of the row. */
+export function findingsByRaiser(findings: readonly PreflightFinding[]): { own: PreflightFinding[]; copies: PreflightFinding[] } {
+  const ofCopy = (f: PreflightFinding) => isRepeatCopy({ id: f.objectId });
+  return { own: findings.filter((f) => !ofCopy(f)), copies: findings.filter(ofCopy) };
+}
+
+/** Where the copies of repeating leaves print off their labels.
+ *  A copy nobody drew is measured by its source, an estimate where its label reads another record. */
+export function repeatCopyPlacementFindings(
+  printed: PrintedRow,
+  given: ObjectBoundsCtx,
+  unit: Unit,
+): PreflightFinding[] {
+  const copyLeaves = exportableCopies(printed.objects);
+  // A copy resolves with the variables of its row alone.
+  const ctx = { ...given, variables: printed.variables };
+  const known = ctx.measured;
+  const measured = known && new Map(copyLeaves.flatMap((l) => {
+    const footprint = known.get(l.id) ?? known.get(designIdOf(l.id));
+    return footprint ? [[l.id, footprint] as const] : [];
+  }));
+  return computePreflight(copyLeaves, { ...ctx, measured }, unit).filter((f) => f.kind === "offLabelOutside" || f.kind === "offLabelClipped");
 }

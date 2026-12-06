@@ -142,3 +142,22 @@ export function serialFieldData(content: string, serial: SerialMode): string {
   }
   return `^SN${safe},${serial.increment},Y^FS`;
 }
+
+// ^SN indexes the last run of digits, at most its twelve right-most.
+const SN_INDEXED = /\d{1,12}(?=\D*$)/;
+
+/** Whether a seed has a character the printer counts from. */
+const countsFrom = (seed: string, serial: SerialMode): boolean =>
+  seed !== "" && (serial.zplMode === "SF" || SN_INDEXED.test(seed));
+
+/** The seed a number of counts ahead, with the carry lost where the printer has no digit for it. */
+const seedAhead = (seed: string, serial: SerialMode, counts: number): string =>
+  serial.zplMode === "SF" ? sfAdd(seed, counts) : seed.replace(SN_INDEXED, (indexed) => sfAdd(indexed, counts));
+
+/** The props of a counter on one label of a row, counting on from the first label and stepping by the whole row.
+ *  The props themselves where the printer counts nothing from the seed or the step is zero. */
+export function rowSerialProps<P extends object>(props: P, seed: string | undefined, labelIndex: number, labelCount: number): P {
+  const { serial } = props as { serial?: SerialMode };
+  if (seed === undefined || !serial || serial.increment === 0 || labelCount < 2 || !countsFrom(seed, serial)) return props;
+  return { ...props, content: seedAhead(seed, serial, labelIndex * serial.increment), serial: { ...serial, increment: serial.increment * labelCount } };
+}
