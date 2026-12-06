@@ -32,7 +32,7 @@ export function usePreviewBinding(): PreviewBinding {
   const dataset = useLabelStore(selectRenderDataset);
   const columnMapping = useLabelStore(selectRenderColumnMapping);
   const label = useLabelStore(selectRenderDesignLabel);
-  const active = buildActiveRow(dataset, columnMapping);
+  const active = buildActiveRow(dataset, columnMapping, label);
   const clock = clockCtxFromLabel(label);
   return {
     variables,

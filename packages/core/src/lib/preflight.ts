@@ -18,7 +18,7 @@ import { resolveControlMarkers } from "../types/controlKey";
 import { classifyField } from "./variableField";
 import { isLoneMarker } from "../types/Variable";
 import { parseContent, typedContentIncompleteRows, typedContentMarkerFindings } from "./typedContent";
-import { getObjectStringContent, resolveForRow, variableSubstitutions } from "./variableBinding";
+import { getObjectStringContent, recordsReadBy, resolveForRow, variableSubstitutions } from "./variableBinding";
 import { fnConsumerBuckets, isModeDLeaf } from "./gs1ModeDFns";
 import { slotEncodingConflicts } from "./slotConflicts";
 import { isPrintedBlank } from "./zebraTextLayout";
@@ -108,7 +108,7 @@ export function markerValueFindings(
         // badge already covers the ACTIVE substitution (defaults, or the
         // active row), so only the OTHER CSV rows need checking here; without
         // a dataset there is nothing the badge doesn't see.
-        const rows = deps.dataset && deps.columnMapping ? deps.dataset.rows.map((_, i) => i) : [];
+        const rows = deps.dataset && deps.columnMapping ? recordsReadBy([content], deps.variables, deps.dataset) : [];
         const details: string[] = [];
         for (const rowIdx of rows) {
           const resolved = resolveForRow(content, rowIdx, deps.variables, deps.dataset, deps.columnMapping);
@@ -140,7 +140,7 @@ export function markerValueFindings(
           // no-dataset case rather than iterating an empty row set.
           const rows =
             deps.dataset && deps.columnMapping && deps.dataset.rows.length > 0
-              ? deps.dataset.rows.map((_, i) => i)
+              ? recordsReadBy([content], deps.variables, deps.dataset)
               : [-1];
           const details: string[] = [];
           outer: for (const rowIdx of rows) {
@@ -190,7 +190,7 @@ export function markerValueFindings(
       for (const name of new Set(extractTemplateRefs(content))) {
         const v = byName.get(name);
         if (!v) continue;
-        if (variableSubstitutions(v, deps.dataset, deps.columnMapping).some((val) => val.includes(blockHazard))) {
+        if (variableSubstitutions(v, deps.variables, deps.dataset, deps.columnMapping).some((val) => val.includes(blockHazard))) {
           dirty.push(v.name);
         }
       }
@@ -216,7 +216,7 @@ export function markerValueFindings(
   const subsOf = (v: Variable) => {
     let subs = subsCache.get(v.id);
     if (!subs) {
-      const raw = variableSubstitutions(v, deps.dataset, deps.columnMapping);
+      const raw = variableSubstitutions(v, deps.variables, deps.dataset, deps.columnMapping);
       subs = { raw, resolved: raw.map(resolveControlMarkers) };
       subsCache.set(v.id, subs);
     }

@@ -2,6 +2,7 @@ import { useRef, useState, type RefObject } from "react";
 import { writePdf, type PdfPage } from "@zplab/core/lib/pdfWriter";
 import { pageLabelConfig } from "@zplab/core/types/Group";
 import { buildActiveRow } from "@zplab/core/lib/variableBinding";
+import { printStarts, recordsPerPrint } from "@zplab/core/lib/labelsAcross";
 import { currentObjects, printDocumentOf, selectBatchInputs, useLabelStore } from "../store/labelStore";
 import { currentPageLabel, selectEffectivePreviewProvider, selectLabelaryEndpoint } from "../store/labelStore.selectors";
 import { renderLabelMono, type RenderDeps, type RenderJob } from "../lib/labelImage";
@@ -111,10 +112,15 @@ export function usePdfExport(canvasRef: RefObject<LabelCanvasHandle | null>) {
 
   const exportPdf = () => {
     const s = useLabelStore.getState();
-    const active = buildActiveRow(s.dataset, s.columnMapping);
     const pages = selectEffectivePreviewProvider(s) === "none" ? [s.pages[s.currentPageIndex]] : s.pages;
+    const { variables } = printDocumentOf(s);
     start(
-      pages.flatMap((p) => (p ? [{ label: pageLabelConfig(s.label, p), objects: p.objects, variables: printDocumentOf(s).variables, active }] : [])),
+      pages.flatMap((p) => {
+        if (!p) return [];
+        const label = pageLabelConfig(s.label, p);
+        // 每一栏读自己那一条记录，PDF 才对得上打印。
+        return [{ label, objects: p.objects, variables, active: buildActiveRow(s.dataset, s.columnMapping, label) }];
+      }),
       "label.pdf",
     );
   };
@@ -125,8 +131,15 @@ export function usePdfExport(canvasRef: RefObject<LabelCanvasHandle | null>) {
     if (!batch || selectEffectivePreviewProvider(s) === "none") return;
     const label = currentPageLabel(s);
     const objects = currentObjects(s);
+    const { variables } = printDocumentOf(s);
+    // 一排多栏时一次打印消耗多条记录，批量页按打印起点排，不按记录逐条排。
     start(
-      batch.dataset.rows.map((_, i) => ({ label, objects, variables: printDocumentOf(s).variables, active: buildActiveRow({ ...batch.dataset, activeRowIndex: i }, batch.mapping) })),
+      printStarts(batch.dataset.rows.length, recordsPerPrint(label)).map((first) => ({
+        label,
+        objects,
+        variables,
+        active: buildActiveRow({ ...batch.dataset, activeRowIndex: first }, batch.mapping, label),
+      })),
       "label-batch.pdf",
     );
   };

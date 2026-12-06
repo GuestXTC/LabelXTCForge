@@ -181,7 +181,7 @@ export function typedContentMarkerFindings(
     for (const name of new Set(extractTemplateRefs(raw))) {
       const variable = byName.get(name);
       if (!variable) continue;
-      for (const value of variableSubstitutions(variable, dataset, columnMapping)) {
+      for (const value of variableSubstitutions(variable, variables, dataset, columnMapping)) {
         const chars = markerUnsafeChars(type, key, value);
         if (chars) for (const c of chars.split(" ")) hits.add(c);
       }

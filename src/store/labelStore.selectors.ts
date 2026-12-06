@@ -3,6 +3,7 @@ import { type LabelObject, type Page, pageEmits, pageLabelConfig, pageHostComman
 import { boundColumnIndex } from '@zplab/core/lib/variableBinding';
 import { isDefaultHost, resolveHost, resolveApiKey } from '../lib/labelary';
 import { printReach } from '../lib/printReach';
+import { recordsPerPrint } from '@zplab/core/lib/labelsAcross';
 import { queryKeyFor, readsPrinter, type PrintTransport } from '../lib/printTarget';
 import type { PrinterState } from './slices/printerStateSlice';
 import type { PrinterObjectsState } from './slices/printerObjectsSlice';
@@ -229,6 +230,9 @@ export const selectBatchInputs = (
 export const selectCanBatchExport = (s: LabelState): boolean =>
   selectBatchInputs(s) !== null;
 
+/** The records one print of the current page reads（一排多栏时一栏读一条）。 */
+export const selectRecordsPerPrint = (s: LabelState): number => recordsPerPrint(currentPageLabel(s));
+
 /** Physical labels a batch print emits: dataset rows x per-label ^PQ
  *  (printQuantity multiplies every recall). 0 when there is no batch. */
 export const selectBatchPrintCount = (s: LabelState): number => {
@@ -236,8 +240,7 @@ export const selectBatchPrintCount = (s: LabelState): number => {
   return batch ? batch.dataset.rows.length * (s.label.printQuantity ?? 1) : 0;
 };
 
-export const selectAppUpdateBusy = ({ appUpdate: { phase } }: LabelState) =>
-  phase === 'checking' || phase === 'installing';
+export const selectAppUpdateBusy = ({ appUpdate: { phase } }: LabelState) =>  phase === 'checking' || phase === 'installing';
 
 /** Nothing left to check: a restart is pending, or self-update is unavailable. */
 export const selectAppUpdateSettled = ({ appUpdate: { phase } }: LabelState) =>

@@ -88,7 +88,7 @@ export function VariablesPanel() {
   // Active row of the connected dataset; feeds each variable's default-field
   // placeholder. Follows the row stepper because dataset (with its
   // activeRowIndex) is a store subscription.
-  const activeRow = buildActiveRow(dataset, columnMapping);
+  const activeRow = buildActiveRow(dataset, columnMapping, currentPageLabel(useLabelStore.getState()));
 
   const [pendingDelete, setPendingDelete] = useState<Variable | null>(null);
 

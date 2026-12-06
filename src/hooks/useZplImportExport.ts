@@ -68,7 +68,7 @@ export function useZplImportExport(canvasRef: RefObject<LabelCanvasHandle | null
     const page = currentPageLabel(useLabelStore.getState());
     try {
       const s = useLabelStore.getState();
-      const job = { label: page, objects: currentObjects(s), variables: printDocumentOf(s).variables, active: buildActiveRow(s.dataset, s.columnMapping) };
+      const job = { label: page, objects: currentObjects(s), variables: printDocumentOf(s).variables, active: buildActiveRow(s.dataset, s.columnMapping, page) };
       image = await renderLabelImageUrl(renderer, job, {
         labelary: selectLabelaryEndpoint(s),
         printTarget: s.printTarget,
@@ -91,7 +91,7 @@ export function useZplImportExport(canvasRef: RefObject<LabelCanvasHandle | null
   const handlePrintTspl = async (printerSystemName: string) => {
     const s = useLabelStore.getState();
     const label = { ...currentPageLabel(s), dpmm: 8 };
-    const job = { label, objects: currentObjects(s), variables: printDocumentOf(s).variables, active: buildActiveRow(s.dataset, s.columnMapping) };
+    const job = { label, objects: currentObjects(s), variables: printDocumentOf(s).variables, active: buildActiveRow(s.dataset, s.columnMapping, label) };
     const raster = await renderLabelMono("none", job, {
       labelary: selectLabelaryEndpoint(s),
       printTarget: s.printTarget,

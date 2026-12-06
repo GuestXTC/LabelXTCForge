@@ -100,6 +100,7 @@ export {
   selectBatchInputs,
   selectCanBatchExport,
   selectBatchPrintCount,
+  selectRecordsPerPrint,
   selectKeepExportMetadata,
   selectAppUpdateBusy,
   selectAppUpdateSettled,

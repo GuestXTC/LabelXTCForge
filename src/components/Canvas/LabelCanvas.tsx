@@ -100,6 +100,10 @@ import { finishZplExport } from "../../lib/exportZpl";
 import { generateMultiPageZPL } from "@zplab/core/lib/zplGenerator";
 import { copyPngToClipboard, CAPTURE_CHROME } from "../../lib/canvasImage";
 import { captureLabelBlob, captureRegionBlob } from "./canvasCapture";
+import { RepeatCopy } from "./RepeatCopy";
+import { inPrintOrder } from "@zplab/core/lib/repeatCopies";
+import { labelsReached } from "@zplab/core/lib/labelsAcross";
+import { designIdOf, repeatCopySource } from "@zplab/core/lib/repeatCopyId";
 import { saveLabelImage } from "../../lib/saveLabelImage";
 import { printerPreviewLayout } from "../../lib/printerPreview";
 
@@ -375,8 +379,6 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
       active = false;
     };
   }, []);
-
-  const renderedLeaves = useMemo(() => visibleLeaves(objects), [objects]);
 
   // 表格是一个对象：几何直接改 props，一条 updateObjects 就是一条撤销记录
   const commitTableProps = useCallback(
@@ -717,6 +719,9 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
   // Render variables: anchor/preflight geometry must follow the shadow's
   // document like the objects do (live `variables` stays for the copy actions).
   const frameCtx = { label, measured: measuredSnapshot, variables: renderVariables };
+  // 按打印顺序画：一排多栏时每个标签各画一份，副本的 id 带 LabelMark。
+  const drawn = inPrintOrder(objects, frameCtx, labelsReached(label, previewBinding.active));
+  const renderedLeaves = useMemo(() => visibleLeaves(drawn.objects), [drawn]);
   // Hidden leaves never render, so the old client-rect path ignored them; keep
   // them out of the model-based bounds too.
   // renderedLeaves carries the cascaded (effective) lock; read it, not the raw
@@ -1772,7 +1777,26 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
                   </>
                 )
               ) : (
-                renderedLeaves.map((obj) => (
+                renderedLeaves.map((obj) => {
+                  // 跨排副本：点它选中的是它复制的那张对象。
+                  if (repeatCopySource(obj.id) !== null) {
+                    return (
+                      <RepeatCopy
+                        key={obj.id}
+                        leaf={obj}
+                        scale={scale}
+                        dpmm={effDpmm}
+                        offsetX={objectsOffsetX}
+                        offsetY={labelOffsetY}
+                        onSelect={(add) => {
+                          const source = selectionTargetId(objects, designIdOf(obj.id));
+                          if (add) toggleSelectObject(source);
+                          else selectObject(source);
+                        }}
+                      />
+                    );
+                  }
+                  return (
                   <KonvaObject
                     key={obj.id}
                     obj={obj}
@@ -1786,11 +1810,11 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
                       // Click child -> select outermost group. Locked objects
                       // are selectable so the action bar's unlock is reachable;
                       // the lock guard still blocks any move/transform.
-                      const target = selectionTargetId(objects, obj.id);
+                      const target = selectionTargetId(objects, designIdOf(obj.id));
                       if (add) toggleSelectObject(target);
                       else selectObject(target);
                     }}
-                    onChange={(changes) => handleObjectChange(obj.id, changes)}
+                    onChange={(changes) => handleObjectChange(designIdOf(obj.id), changes)}
                     snap={snap}
                     dragHandlers={dragController.nodeDragHandlers}
                     registerMover={dragController.registerMover}
@@ -1800,7 +1824,8 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
                     setGuides={setGuides}
                     snapBypassRef={snapBypassRef}
                   />
-                ))
+                  );
+                })
               )}
 
               {/* 表格的内部分隔线抓手画在 TableObject 里（它们是同一个对象），此处不再挂浮层 */}

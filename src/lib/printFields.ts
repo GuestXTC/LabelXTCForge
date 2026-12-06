@@ -10,7 +10,7 @@ import { exportableLeaves, pageLabelConfig } from "@zplab/core/types/Group";
 import { effectiveDpmm } from "@zplab/core/types/LabelConfig";
 import { baseVariableOf, type Variable } from "@zplab/core/types/Variable";
 import { printedRow } from "@zplab/core/lib/repeatCopies";
-import { labelsReached, printStart, recordsOfPrint, recordsPerPrint } from "@zplab/core/lib/labelsAcross";
+import { labelsReached } from "@zplab/core/lib/labelsAcross";
 import { selectBatchInputs, type LabelState } from "../store/labelStore";
 import { sendsZpl, writesEveryRecord, type OutputRoute } from "./outputChoice";
 
@@ -46,14 +46,9 @@ export function printFields(doc: Document, printed: readonly Variable[], route: 
     const dpmm = effectiveDpmm(pageLabel);
     // Only the slots of the format the printer holds take a typed value.
     const reached = sendsZpl(route) && recallOnlyPath(pageLabel) !== undefined ? new Set(storedFormatSlotLeaves(pageLabel, page.objects, variables).map((leaf) => leaf.id)) : null;
-    const active = buildActiveRow(dataset, columnMapping);
+    const active = buildActiveRow(dataset, columnMapping, pageLabel);
     // Every label of a row prints its own record, and a job of fewer records than labels reaches only as many.
-    const perPrint = recordsPerPrint(pageLabel);
-    const activePrint =
-      dataset && columnMapping && dataset.rows[dataset.activeRowIndex]
-        ? { records: recordsOfPrint(dataset.rows, printStart(dataset.activeRowIndex, perPrint), perPrint) }
-        : null;
-    const print = writesEveryRecord(route) ? batch && { records: batch.dataset.rows } : activePrint;
+    const print = writesEveryRecord(route) ? batch && { records: batch.dataset.rows } : active;
     const row = printedRow(page.objects, { label: pageLabel, variables: printed }, labelsReached(pageLabel, print));
     const leaves = exportableLeaves(row.objects).filter((leaf) => reached?.has(leaf.id) ?? true);
     // Only a field of an asked variable shows a finding, so the encoder runs on that field alone.

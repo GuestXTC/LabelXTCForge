@@ -44,6 +44,7 @@ import {
 } from "../../lib/systemFontPick";
 import type { SystemFont } from "../../lib/systemFonts";
 import { AlignToolbar } from "./AlignToolbar";
+import { AcrossFields } from "./AcrossFields";
 import { DensityRescaleModal } from "./DensityRescaleModal";
 import { inputCls, labelCls } from "./styles";
 import { fieldGridCols, fieldGridCell } from "../ui/formStyles";
@@ -710,6 +711,9 @@ function LabelConfigPanel({
           />
         </div>
 
+        {/* 并排标签数：一排多张的衬纸应用，画布按栏画、每栏读自己那条记录。 */}
+        <AcrossFields label={label} unit={unit} onUpdate={onUpdate} />
+
         <div className="flex flex-col gap-1">
           <label className={labelCls}>{t.label.dpmm}</label>
           <Select<number>
@@ -733,7 +737,7 @@ function LabelConfigPanel({
             ]}
           />
         </div>
-        {/* 密度模式（^JM）、SAFE AREA、并排标签数、打印机端条码锚定、模板这几项
+        {/* 密度模式（^JM）、SAFE AREA、打印机端条码锚定、模板这几项
             在本地标签机场景里用不上，界面上不再展示；配置字段仍然保留，
             旧文件读进来、导出时都原样带着，只是不给用户改。 */}
         {pendingDpmm !== null && (

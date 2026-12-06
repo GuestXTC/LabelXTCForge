@@ -1,6 +1,7 @@
 import { TableCellsIcon, ArrowTopRightOnSquareIcon } from "@heroicons/react/16/solid";
 import { useT } from "../../hooks/useT";
 import { useLabelStore, selectEditorFrozen } from "../../store/labelStore";
+import { currentPageLabel } from "../../store/labelStore.selectors";
 import { datasetDisplayName } from "@zplab/core/types/DataSource";
 import { isDesktopShell } from "../../lib/platform";
 import {
@@ -62,7 +63,7 @@ export function VariableCsvPanel({
 
   const total = dataset.rows.length;
   const mapped = variables.filter((v) => getVariableSource(v, dataset, columnMapping) === "bound").length;
-  const active = buildActiveRow(dataset, columnMapping);
+  const active = buildActiveRow(dataset, columnMapping, currentPageLabel(useLabelStore.getState()));
   const rowNo = total > 0 ? dataset.activeRowIndex + 1 : 0;
 
   const selectedVar = selectedVarName ? variables.find((v) => v.name === selectedVarName) : undefined;

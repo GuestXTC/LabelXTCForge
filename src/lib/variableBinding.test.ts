@@ -14,6 +14,11 @@ import { objectResolvesCtrl } from '@zplab/core/registry';
 import { symbolCodeOf, type SymbolProps } from '@zplab/core/registry/symbol';
 import type { ColumnMapping, Variable } from '@zplab/core/types/Variable';
 import type { LabelObject } from '@zplab/core/types/Group';
+import type { AcrossLabel } from '@zplab/core/lib/labelsAcross';
+
+/** A single-label page unless the test asks for a row of separate labels. */
+const pageLabel = (over: Partial<AcrossLabel['labelsAcross']> = {}, count = 1): AcrossLabel =>
+  ({ widthMm: 100, dpmm: 8, labelsAcross: count > 1 ? { count, gapMm: 2, ...over } : undefined } as unknown as AcrossLabel);
 
 const variable = (over: Partial<Variable> = {}): Variable => ({
   id: 'v1',
@@ -32,7 +37,7 @@ const active = (
   headers: string[],
   row: string[],
   bindings: Record<string, string>,
-): ActiveRow => ({ headers, row, mapping: mapping(bindings) });
+): ActiveRow => ({ headers, records: [row], mapping: mapping(bindings) });
 
 describe('resolveVariableValue', () => {
   it('returns defaultValue when no active row', () => {
@@ -95,7 +100,7 @@ describe('resolveVariableValue', () => {
 
 describe('buildActiveRow', () => {
   it('returns null when dataset is null', () => {
-    expect(buildActiveRow(null, mapping())).toBeNull();
+    expect(buildActiveRow(null, mapping(), pageLabel())).toBeNull();
   });
 
   it('returns null when mapping is null', () => {
@@ -103,6 +108,7 @@ describe('buildActiveRow', () => {
       buildActiveRow(
         { headers: ['sku'], rows: [['A1']], activeRowIndex: 0 },
         null,
+        pageLabel(),
       ),
     ).toBeNull();
   });
@@ -112,6 +118,7 @@ describe('buildActiveRow', () => {
       buildActiveRow(
         { headers: ['sku'], rows: [], activeRowIndex: 0 },
         mapping(),
+        pageLabel(),
       ),
     ).toBeNull();
   });
@@ -120,12 +127,22 @@ describe('buildActiveRow', () => {
     const result = buildActiveRow(
       { headers: ['sku', 'qty'], rows: [['A1', '10'], ['B2', '5']], activeRowIndex: 1 },
       mapping({ v1: 'sku' }),
+      pageLabel(),
     );
     expect(result).toEqual({
       headers: ['sku', 'qty'],
-      row: ['B2', '5'],
+      records: [['B2', '5']],
       mapping: mapping({ v1: 'sku' }),
     });
+  });
+
+  it('reads one record per label when the row of labels prints separately', () => {
+    const result = buildActiveRow(
+      { headers: ['sku'], rows: [['A1'], ['B2'], ['C3']], activeRowIndex: 1 },
+      mapping({ v1: 'sku' }),
+      pageLabel({ separate: true }, 2),
+    );
+    expect(result?.records).toEqual([['A1'], ['B2']]);
   });
 });
 
