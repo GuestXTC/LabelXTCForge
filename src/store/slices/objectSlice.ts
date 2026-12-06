@@ -30,6 +30,7 @@ import { selectEditorFrozen, selectPreviewLocksEditor, selectRenderPages, clampP
 import type { LabelState } from '../labelStore';
 
 import { newId } from "@zplab/core/lib/ids";
+import { decoupledRepeats, toggledRepeat } from "@zplab/core/lib/repeatCopies";
 export interface ObjectSlice {
   pages: Page[];
   currentPageIndex: number;
@@ -86,6 +87,10 @@ export interface ObjectSlice {
   reparentObjects: (ids: readonly string[], target: { parentId: string | null; index: number }) => void;
   /** Append an empty group at the top level and select it. */
   addGroup: () => void;
+  /** 逐标签重复：把选中的顶层对象标记为在衬纸的每个标签上各印一份，再点一次取消。 */
+  toggleRepeat: (ids: readonly string[]) => void;
+  /** 把重复对象在各标签上的副本拆成独立对象，各自可单独改。 */
+  decoupleRepeats: () => void;
 
   moveObjectForward: (id: string) => void;
   moveObjectBackward: (id: string) => void;
@@ -474,6 +479,20 @@ export const createObjectSlice: StateCreator<LabelState, [], [], ObjectSlice> = 
     }),
 
   ungroup: () => get().ungroupIds(get().selectedIds),
+
+  toggleRepeat: (ids) =>
+    set((state) => {
+      if (selectEditorFrozen(state)) return {};
+      return updateCurrentObjects(state, (objs) => toggledRepeat(objs, ids, currentPageLabel(state)));
+    }),
+
+  decoupleRepeats: () =>
+    set((state) => {
+      if (selectEditorFrozen(state)) return {};
+      return updateCurrentObjects(state, (objs) =>
+        decoupledRepeats(objs, state.selectedIds, { label: currentPageLabel(state), variables: state.variables }, newId),
+      );
+    }),
 
   ungroupIds: (ids) =>
     set((state) => {

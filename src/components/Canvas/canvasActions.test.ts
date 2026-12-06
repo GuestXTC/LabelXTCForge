@@ -3,13 +3,14 @@ import { buildContextMenu, type ContextMenuCtx } from "./canvasActions";
 
 const dispatch = () => ({
   copy: vi.fn(), cut: vi.fn(), duplicate: vi.fn(), remove: vi.fn(),
-  pasteHere: vi.fn(), reorder: vi.fn(), group: vi.fn(), ungroup: vi.fn(),
+  pasteHere: vi.fn(), reorder: vi.fn(), group: vi.fn(), ungroup: vi.fn(), toggleRepeat: vi.fn(), decouple: vi.fn(),
   toggleLock: vi.fn(), addHere: vi.fn(), switchType: vi.fn(), copyZplSelected: vi.fn(),
   copyZplLabel: vi.fn(), copyImageSelected: vi.fn(), exportImageSelected: vi.fn(), copyImageLabel: vi.fn(), exportImageLabel: vi.fn(), selectAll: vi.fn(),
 });
 
 const ctx = (over: Partial<ContextMenuCtx> = {}): ContextMenuCtx => ({
   onObject: true, hasSelection: true, canGroup: false, canUngroup: false,
+    repeatTurnsOn: null, canDecouple: false,
   canDelete: true, locked: false, hasClipboard: false, hasObjects: true,
   editorFrozen: false,
   addableGroups: [{ id: "text", label: "Text", types: [{ id: "text", type: "text", label: "Text" }] }],
@@ -71,6 +72,17 @@ describe("buildContextMenu", () => {
     expect(ids(buildContextMenu(ctx({ canGroup: true })))).toContain("group");
     expect(ids(buildContextMenu(ctx({ canGroup: true })))).not.toContain("ungroup");
     expect(ids(buildContextMenu(ctx({ canUngroup: true })))).toContain("ungroup");
+  });
+
+  it("repeat entry flips between start and stop, and decouple only when offered", () => {
+    expect(ids(buildContextMenu(ctx({ repeatTurnsOn: null })))).not.toContain("repeat");
+    expect(ids(buildContextMenu(ctx({ repeatTurnsOn: true })))).toContain("repeat");
+    const item = (v: boolean) =>
+      buildContextMenu(ctx({ repeatTurnsOn: v })).flatMap((s) => s.items).find((i) => i.id === "repeat");
+    expect(item(true)?.labelKey).toBe("repeatOnLabels");
+    expect(item(false)?.labelKey).toBe("stopRepeating");
+    expect(ids(buildContextMenu(ctx()))).not.toContain("decouple");
+    expect(ids(buildContextMenu(ctx({ canDecouple: true })))).toContain("decouple");
   });
 
   it("lock label flips to unlock when locked", () => {

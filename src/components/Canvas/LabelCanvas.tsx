@@ -86,7 +86,7 @@ import { RulerGuideLines, RulerGuideMarks, RulerStrips } from "./RulerGuides";
 import { guideAtStage, guideSnapLinesStage, guideToStage, stageRulerGuides, type RulerGuideView, type StageRulerGuide } from "../../lib/rulerGuides";
 import { guideLineAtReading, guideReadingDots } from "./rulerGuideLayout";
 import { FloatingCanvasButton, RADIUS as BUTTON_RADIUS, type ButtonTone } from "./FloatingCanvasButton";
-import { ROTATE_ICON, TRASH_ICON, LOCK_ICON, UNLOCK_ICON, GROUP_ICON, UNGROUP_ICON, LINE_ICON, BOX_ICON } from "./canvasIcons";
+import { ROTATE_ICON, TRASH_ICON, LOCK_ICON, UNLOCK_ICON, GROUP_ICON, UNGROUP_ICON, LINE_ICON, BOX_ICON, REPEAT_ICON, DECOUPLE_ICON } from "./canvasIcons";
 import { isShapeToggleable, canToggleShapeMode, oppositeShapeMode, toggleShapeMode } from "../../lib/lineBoxConvert";
 import {
   getStepRotation,
@@ -101,7 +101,7 @@ import { generateMultiPageZPL } from "@zplab/core/lib/zplGenerator";
 import { copyPngToClipboard, CAPTURE_CHROME } from "../../lib/canvasImage";
 import { captureLabelBlob, captureRegionBlob } from "./canvasCapture";
 import { RepeatCopy } from "./RepeatCopy";
-import { inPrintOrder } from "@zplab/core/lib/repeatCopies";
+import { inPrintOrder, canDecoupleRepeats, repeatToggle } from "@zplab/core/lib/repeatCopies";
 import { labelsReached } from "@zplab/core/lib/labelsAcross";
 import { designIdOf, repeatCopySource } from "@zplab/core/lib/repeatCopyId";
 import { saveLabelImage } from "../../lib/saveLabelImage";
@@ -292,6 +292,8 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
     setSelectionLocked,
     groupSelection,
     ungroup,
+    toggleRepeat,
+    decoupleRepeats,
     copySelectedObjects,
     pasteObjectsAt,
     duplicateSelectedObjects,
@@ -1181,6 +1183,24 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
       onClick: ungroup,
     });
   }
+  // 重复标记：并排多栏时把选中的对象在每个标签上各印一份；已在重复时再点取消。
+  const repeatAction = repeatToggle(objects, selectedIds, label);
+  if (repeatAction) {
+    actionButtons.push({
+      key: "repeat",
+      iconPath: REPEAT_ICON,
+      tone: repeatAction.turnOn ? "neutral" : "active",
+      onClick: () => toggleRepeat(selectedIds),
+    });
+  }
+  if (canDecoupleRepeats(objects, selectedIds, label)) {
+    actionButtons.push({
+      key: "decouple",
+      iconPath: DECOUPLE_ICON,
+      tone: "neutral",
+      onClick: decoupleRepeats,
+    });
+  }
   if (selectedIds.length > 0) {
     actionButtons.push({
       key: "lock",
@@ -1262,10 +1282,12 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
     let node: Konva.Node | null = e.target;
     while (node && node !== stage) {
       const id = node.id?.();
-      if (id && findObjectById(objects, id)) {
-        hitLeafId = id;
+      // 跨排副本的 id 带 ~labelN 尾巴，先折回它复制的那张对象，右键才有对象菜单。
+      const designId = id ? designIdOf(id) : null;
+      if (designId && findObjectById(objects, designId)) {
+        hitLeafId = designId;
         // Resolve a grouped child to its outermost group, like the drag handler.
-        targetId = selectionTargetId(objects, id);
+        targetId = selectionTargetId(objects, designId);
         break;
       }
       node = node.getParent();
@@ -1374,6 +1396,8 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
       reorder: reorderSelection,
       group: groupSelection,
       ungroup,
+      toggleRepeat: () => toggleRepeat(sel),
+      decouple: decoupleRepeats,
       toggleLock: () => setSelectionLocked(!isSelectionLocked(objects, sel)),
       addHere: (type: string, propsOverride?: object) => addObject(type, click, propsOverride),
       copyZplSelected: () => {
@@ -1423,6 +1447,8 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
       addableGroups,
       switchTypeGroups,
       switchTypeLocked,
+      repeatTurnsOn: repeatToggle(objects, sel, label)?.turnOn ?? null,
+      canDecouple: canDecoupleRepeats(objects, sel, label),
       table: tableMenu,
       dispatch,
     });

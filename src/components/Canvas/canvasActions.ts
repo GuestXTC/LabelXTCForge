@@ -12,6 +12,10 @@ export interface ContextMenuCtx {
   hasSelection: boolean;
   canGroup: boolean;
   canUngroup: boolean;
+  /** 选中的对象能否标记成逐标签重复：true 打开、false 关闭、null 不适用。 */
+  repeatTurnsOn: boolean | null;
+  /** 选中的重复对象能否把副本拆成独立对象。 */
+  canDecouple: boolean;
   canDelete: boolean;
   locked: boolean;
   hasClipboard: boolean;
@@ -51,6 +55,8 @@ export interface ContextMenuCtx {
     reorder: (dir: ZOrderDir) => void;
     group: () => void;
     ungroup: () => void;
+    toggleRepeat: () => void;
+    decouple: () => void;
     toggleLock: () => void;
     addHere: (type: string, propsOverride?: object) => void;
     switchType: (type: string) => void;
@@ -154,6 +160,10 @@ export function buildContextMenu(ctx: ContextMenuCtx): MenuSection[] {
     }
     if (ctx.canGroup) arrange.push({ id: "group", labelKey: "group", run: d.group, disabled: off });
     if (ctx.canUngroup) arrange.push({ id: "ungroup", labelKey: "ungroup", run: d.ungroup, disabled: off });
+    if (ctx.repeatTurnsOn !== null) {
+      arrange.push({ id: "repeat", labelKey: ctx.repeatTurnsOn ? "repeatOnLabels" : "stopRepeating", run: d.toggleRepeat, disabled: off });
+    }
+    if (ctx.canDecouple) arrange.push({ id: "decouple", labelKey: "decoupleCopies", run: d.decouple, disabled: off });
     arrange.push({
       id: "lock",
       labelKey: ctx.locked ? "unlock" : "lock",
