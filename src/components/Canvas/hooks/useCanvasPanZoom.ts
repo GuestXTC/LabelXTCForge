@@ -26,6 +26,37 @@ export interface PanZoomState {
   cursor: string | undefined;
 }
 
+/** 双指手势的起点：两指间距、中点，以及当时的缩放与平移。 */
+export interface PinchStart {
+  dist: number;
+  cx: number;
+  cy: number;
+  zoom: number;
+  panX: number;
+  panY: number;
+}
+
+/** 双指缩放 + 平移的纯计算：两指中点下的那一点画面保持不动。
+ *
+ *  content = (c0 - pan0) / zoom0  →  pan = c - content * zoom
+ *
+ *  这样捏合时手指夹住的位置不会跑，比"只改 zoom、平移不动"自然得多。 */
+export function pinchZoomPan(
+  start: PinchStart,
+  cx: number,
+  cy: number,
+  dist: number,
+): { zoom: number; panX: number; panY: number } {
+  const ratio = start.dist > 0 ? dist / start.dist : 1;
+  const zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, start.zoom * ratio));
+  const k = start.zoom > 0 ? zoom / start.zoom : 1;
+  return {
+    zoom,
+    panX: cx - (start.cx - start.panX) * k,
+    panY: cy - (start.cy - start.panY) * k,
+  };
+}
+
 export function useCanvasPanZoom({ zoom, onZoomChange, fitZoom, containerRef }: Options): PanZoomState {
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [spaceDown, setSpaceDown] = useState(false);
@@ -75,6 +106,69 @@ export function useCanvasPanZoom({ zoom, onZoomChange, fitZoom, containerRef }: 
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+    };
+  }, [containerRef]);
+
+  // 双指：捏合缩放 + 两指拖动平移。单指仍然留给画布上的对象（拖拽、选中），
+  // 所以这里只接管恰好两根手指的手势。
+  const panRef = useRef(panOffset);
+  const pinchRef = useRef<PinchStart | null>(null);
+  useLayoutEffect(() => { panRef.current = panOffset; }, [panOffset]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const beginPinch = (touches: TouchList) => {
+      const a = touches[0];
+      const b = touches[1];
+      if (!a || !b) return;
+      pinchRef.current = {
+        dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+        cx: (a.clientX + b.clientX) / 2,
+        cy: (a.clientY + b.clientY) / 2,
+        zoom: zoomRef.current,
+        panX: panRef.current.x,
+        panY: panRef.current.y,
+      };
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return;
+      // 阻止浏览器把这次双指识别成页面缩放。
+      e.preventDefault();
+      beginPinch(e.touches);
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return;
+      e.preventDefault();
+      if (!pinchRef.current) {
+        beginPinch(e.touches);
+        return;
+      }
+      const a = e.touches[0];
+      const b = e.touches[1];
+      if (!a || !b) return;
+      const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      const cx = (a.clientX + b.clientX) / 2;
+      const cy = (a.clientY + b.clientY) / 2;
+      const next = pinchZoomPan(pinchRef.current, cx, cy, dist);
+      if (next.zoom !== zoomRef.current) onZoomChangeRef.current(next.zoom);
+      setPanOffset({ x: next.panX, y: next.panY });
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) pinchRef.current = null;
+    };
+
+    el.addEventListener("touchstart", onTouchStart, { passive: false });
+    el.addEventListener("touchmove", onTouchMove, { passive: false });
+    el.addEventListener("touchend", onTouchEnd);
+    el.addEventListener("touchcancel", onTouchEnd);
+    return () => {
+      el.removeEventListener("touchstart", onTouchStart);
+      el.removeEventListener("touchmove", onTouchMove);
+      el.removeEventListener("touchend", onTouchEnd);
+      el.removeEventListener("touchcancel", onTouchEnd);
     };
   }, [containerRef]);
 

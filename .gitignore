@@ -70,3 +70,6 @@ installers/
 src-tauri/target/
 packages/mcp-server/dist-sea/
 
+
+# 手机布局验收用的临时 Playwright 脚本（在仓库根跑，因为要解析 playwright）
+mobile-*.mjs

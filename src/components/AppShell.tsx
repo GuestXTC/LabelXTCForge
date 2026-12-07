@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType, type SVGProps } from "react";
+import { createElement, useEffect, useRef, useState, type ComponentType, type SVGProps } from "react";
 import { DndContext, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { makePaletteCollision } from "../dnd/collision";
 import { ObjectPalette } from "./Palette/ObjectPalette";
@@ -76,6 +76,8 @@ import { useZplImportExport } from "../hooks/useZplImportExport";
 import { useOutputPanel, OUTPUT_DEFAULT_H } from "../hooks/useOutputPanel";
 import { useCollapsiblePanel } from "../hooks/useCollapsiblePanel";
 import { PaneToggle } from "./ui/PaneToggle";
+import { useIsMobile } from "../hooks/useIsMobile";
+import { MobileLayout, type MobileMenuSection } from "./Mobile/MobileLayout";
 
 /** Icons per menu item id, shared by both surfaces: the DOM dropdown renders
  *  them as components, the native menu rasterizes them (useNativeMenu). */
@@ -96,6 +98,11 @@ const MENU_ICONS: Partial<Record<MenuItemId, ComponentType<SVGProps<SVGSVGElemen
   github: GitHubIcon,
 };
 
+/** 手机端菜单行的图标：按 id 取组件再渲染，省去在 map 里手搓 createElement。 */
+function MenuIcon({ id }: { id: MenuItemId }) {
+  const Icon = MENU_ICONS[id];
+  return Icon ? <Icon /> : null;
+}
 export function AppShell() {
   const t = useT();
   const c = useChrome();
@@ -249,7 +256,249 @@ export function AppShell() {
     // Desktop-only item (includeQuit); never reached on web.
     quit: () => void quitApp(),
   };
+
+  // 手机端：同一套动作，摊平成「文件 / 编辑 / 其余」三组竖排菜单。
+  const mobileMenuSections: MobileMenuSection[] = [
+    {
+      key: "file",
+      items: menuModel.file.flat().map((item) => ({
+        id: item.id,
+        label: item.label,
+        icon: <MenuIcon id={item.id} />,
+        disabled: !item.enabled,
+        onSelect: menuHandlers[item.id],
+      })),
+    },
+    {
+      key: "settings",
+      items: [
+        {
+          id: "theme",
+          label: theme === "dark" ? t.app.themeLight : t.app.themeDark,
+          icon: theme === "dark" ? createElement(SunIcon) : createElement(MoonIcon),
+          onSelect: () => setTheme(theme === "dark" ? "light" : "dark"),
+        },
+        {
+          id: "github",
+          label: "GitHub",
+          icon: createElement(GitHubIcon),
+          onSelect: () => void openExternal(REPO_URL),
+        },
+      ],
+    },
+    {
+      key: "language",
+      items: localeOptions().slice(0, 6).map(({ value, label }) => ({
+        id: `locale-${value}`,
+        label: value === locale ? `${label} ✓` : label,
+        onSelect: () => setLocale(value),
+      })),
+    },
+  ];
+
+  const isMobile = useIsMobile();
+  const selectedCount = useLabelStore((s) => s.selectedIds.length);
+
+  // 顶部通知条：桌面与手机共用同一份 JSX，避免两套文案漂移。
+  const renderNotices = () => (
+    <>
+      {(appUpdate.phase === "available" || appUpdate.phase === "installing" || appUpdate.phase === "installed" || appUpdate.phase === "error") && (
+        <div className="shrink-0 flex items-center gap-3 px-4 py-2 bg-accent-dim border-b border-border font-mono text-[10px] text-text">
+          <span className="flex-1">
+            {appUpdate.phase === "error"
+              ? formatTemplate(t.app.updateErrorFmt, { error: appUpdate.message })
+              : appUpdate.phase === "installing"
+                ? t.app.updateInstalling
+                : appUpdate.phase === "installed"
+                  ? t.app.updateInstalled
+                  : formatTemplate(t.app.updateAvailableFmt, { version: appUpdate.version })}
+          </span>
+          {appUpdate.phase === "available" && (
+            <button
+              onClick={() => void installAppUpdate()}
+              className="shrink-0 px-2 py-0.5 rounded bg-accent text-bg hover:opacity-90 transition-opacity"
+            >
+              {t.app.updateInstall}
+            </button>
+          )}
+          {appUpdate.phase === "installed" && (
+            <button
+              onClick={() => void relaunchApp()}
+              className="shrink-0 px-2 py-0.5 rounded bg-accent text-bg hover:opacity-90 transition-opacity"
+            >
+              {t.app.updateRestart}
+            </button>
+          )}
+          {appUpdate.phase !== "installing" && (
+            <button
+              onClick={dismissAppUpdate}
+              className="text-muted hover:text-text transition-colors"
+              aria-label={t.app.dismiss}
+            >
+              <XMarkIcon className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      )}
+      {replacedDesign && (
+        <div className="shrink-0 flex items-center gap-3 px-4 py-2 bg-warning/10 border-b border-warning/40 font-mono text-[10px] text-warning">
+          <span className="flex-1">
+            {formatTemplate(replacedDesign.source === 'agent' ? t.app.replacedByAgentFmt : t.app.restoredFromAgentFmt, { n: String(replacedDesign.objects) })}
+          </span>
+          <Tooltip content={sourceEditDirty ? t.printerSettings.frozenHint : undefined}>
+            <button
+              onClick={restoreReplacedDesign}
+              disabled={sourceEditDirty}
+              className="text-warning hover:text-text disabled:opacity-40 transition-colors shrink-0"
+            >
+              {replacedDesign.source === 'agent' ? t.app.restoreReplaced : t.app.restoreAgentDesign}
+            </button>
+          </Tooltip>
+          <button
+            onClick={dismissReplacedDesign}
+            className="text-warning/70 hover:text-warning transition-colors"
+            aria-label={t.app.dismiss}
+          >
+            <XMarkIcon className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+      {userError && (
+        <div className="shrink-0 flex items-center gap-3 px-4 py-2 bg-red-950/40 border-b border-red-800/50 font-mono text-[10px] text-red-300">
+          <span className="flex-1">{userError.message}</span>
+          {userError.retryExport && (
+            <button
+              onClick={handleDownload}
+              className="flex items-center gap-1 text-red-300 hover:text-red-100 transition-colors shrink-0"
+            >
+              <ArrowDownTrayIcon className="w-3.5 h-3.5" />
+              {t.app.exportZpl}
+            </button>
+          )}
+          <button
+            onClick={clearUserError}
+            className="text-red-400 hover:text-red-200 transition-colors"
+            aria-label={t.app.dismiss}
+          >
+            <XMarkIcon className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+    </>
+  );
+
+  // 对话框层：桌面与手机共用；手机端挂在 MobileLayout 之外。
+  const overlays = (
+    <>
+      {showZplImport && <ZplImportModal onClose={closeZplImport} />}
+      {mappingModalOpen && !connectWizardOpen && (
+        <VariableMappingModal
+          key={datasetKey ?? "none"}
+          onClose={closeMappingModal}
+          onImportCsv={openCsvPicker}
+        />
+      )}
+      {connectWizardOpen && <ConnectDataWizard />}
+      {/* Token gate: a doc/context swap leaves the local pending state stale, so
+          hide the dialog rather than let it hover over the new document. */}
+      {pendingImport && isCurrentDataContext(pendingImport.token) && (
+        <CsvImportConfirmDialog
+          pending={pendingImport}
+          onConfirm={confirmPendingImport}
+          onCancel={cancelPendingImport}
+        />
+      )}
+      {/* Replace confirm for fetched sources (excel/db); same token gate as the
+          sibling pending dialogs, and settleDatasetReplace re-checks on click. */}
+      {pendingDatasetReplace && isCurrentDataContext(pendingDatasetReplace.token) && (
+        <ConfirmDialog
+          message={formatTemplate(t.variables.csvReplaceCsvBodyFmt, {
+            old: pendingDatasetReplace.oldName,
+            new: pendingDatasetReplace.newName,
+          })}
+          confirmLabel={t.variables.csvReplaceAction}
+          cancelLabel={t.variables.cancel}
+          onConfirm={() => settleDatasetReplace(true)}
+          onCancel={() => settleDatasetReplace(false)}
+        />
+      )}
+      {outputSource && (
+        <OutputDialog
+          zpl={currentZpl}
+          source={outputSource}
+          facts={menuFlags}
+          onClose={closeOutput}
+          onPrintImage={handlePrint}
+          onPrintTspl={handlePrintTspl}
+          capturePreview={async () => (await canvasRef.current?.captureLabel()) ?? null}
+          onExportPdf={(scope) => (scope === "batch" ? exportBatchPdf() : exportPdf())}
+          onExportPng={handleExportPng}
+        />
+      )}
+      {pdfProgress && <PdfExportDialog progress={pdfProgress} onCancel={cancelPdfExport} />}
+      <PrinterSettingsModal />
+      <Gs1ContentModal />
+      <ContentBuilderModal />
+      <VariableBuilderModal />
+    </>
+  );
+
+  // 手机端：同一份画布与两个面板，换成「画布 + 底部三键 + 底部浮层」。
+  // 桌面渲染路径完全不经过这里，宽屏上仍是原来的三栏。
+  if (isMobile) {
+    return (
+      <>
+        <SourceShadowSync />
+        <DndContext sensors={sensors} collisionDetection={collisionDetection}>
+          <MobileLayout
+          title="LabelXTCForge"
+          subtitle={`${mmToUnit(label.widthMm, unit)} × ${mmToUnit(label.heightMm, unit)} ${unit} · ${label.dpmm} dpmm`}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onUndo={() => undo()}
+          onRedo={() => redo()}
+          menuSections={mobileMenuSections}
+          selectedCount={selectedCount}
+          onPrint={openOutput}
+          notices={renderNotices()}
+          canvas={
+            <LabelCanvas
+              ref={canvasRef}
+              unit={unit}
+              showGrid={showGrid}
+              onGridToggle={() => setCanvasSettings({ showGrid: !showGrid })}
+              snapEnabled={snapEnabled}
+              onSnapToggle={() => setCanvasSettings({ snapEnabled: !snapEnabled })}
+              smartSnapEnabled={smartSnapEnabled}
+              selectionGuidesEnabled={selectionGuidesEnabled}
+              onSelectionGuidesToggle={() => setCanvasSettings({ selectionGuidesEnabled: !selectionGuidesEnabled })}
+              snapSizeMm={snapSizeMm}
+              onSnapSizeChange={(v) => setCanvasSettings({ snapSizeMm: v })}
+              zoom={canvasSettings.zoom}
+              onZoomChange={(v) => setCanvasSettings({ zoom: v })}
+              viewRotation={canvasSettings.viewRotation}
+              onViewRotationChange={(v) => setCanvasSettings({ viewRotation: v })}
+              onOpenProperties={rightPanel.expand}
+            />
+          }
+          palette={
+            <aside className="flex min-h-0 flex-1 flex-col">
+              <div className="flex shrink-0 items-center justify-end gap-1 border-b border-border px-2 py-1">
+                <PaletteEditToggle />
+                <PaletteViewToggle />
+              </div>
+              <ObjectPalette />
+            </aside>
+          }
+          inspector={<RightSidebar canvasRef={canvasRef} />}
+          />
+        </DndContext>
+        {overlays}
+      </>
+    );
+  }
   return (
+
     <div className="flex flex-col h-screen overflow-hidden bg-bg text-text font-sans">
       <SourceShadowSync />
       {/* Desktop: the menu model renders as the native OS menu; undo/redo and
@@ -397,89 +646,7 @@ export function AppShell() {
       )}
 
       {/* Notices */}
-      {(appUpdate.phase === "available" || appUpdate.phase === "installing" || appUpdate.phase === "installed" || appUpdate.phase === "error") && (
-        <div className="shrink-0 flex items-center gap-3 px-4 py-2 bg-accent-dim border-b border-border font-mono text-[10px] text-text">
-          <span className="flex-1">
-            {appUpdate.phase === "error"
-              ? formatTemplate(t.app.updateErrorFmt, { error: appUpdate.message })
-              : appUpdate.phase === "installing"
-                ? t.app.updateInstalling
-                : appUpdate.phase === "installed"
-                  ? t.app.updateInstalled
-                  : formatTemplate(t.app.updateAvailableFmt, { version: appUpdate.version })}
-          </span>
-          {appUpdate.phase === "available" && (
-            <button
-              onClick={() => void installAppUpdate()}
-              className="shrink-0 px-2 py-0.5 rounded bg-accent text-bg hover:opacity-90 transition-opacity"
-            >
-              {t.app.updateInstall}
-            </button>
-          )}
-          {appUpdate.phase === "installed" && (
-            <button
-              onClick={() => void relaunchApp()}
-              className="shrink-0 px-2 py-0.5 rounded bg-accent text-bg hover:opacity-90 transition-opacity"
-            >
-              {t.app.updateRestart}
-            </button>
-          )}
-          {appUpdate.phase !== "installing" && (
-            <button
-              onClick={dismissAppUpdate}
-              className="text-muted hover:text-text transition-colors"
-              aria-label={t.app.dismiss}
-            >
-              <XMarkIcon className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-      )}
-      {replacedDesign && (
-        <div className="shrink-0 flex items-center gap-3 px-4 py-2 bg-warning/10 border-b border-warning/40 font-mono text-[10px] text-warning">
-          <span className="flex-1">
-            {formatTemplate(replacedDesign.source === 'agent' ? t.app.replacedByAgentFmt : t.app.restoredFromAgentFmt, { n: String(replacedDesign.objects) })}
-          </span>
-          <Tooltip content={sourceEditDirty ? t.printerSettings.frozenHint : undefined}>
-            <button
-              onClick={restoreReplacedDesign}
-              disabled={sourceEditDirty}
-              className="text-warning hover:text-text disabled:opacity-40 transition-colors shrink-0"
-            >
-              {replacedDesign.source === 'agent' ? t.app.restoreReplaced : t.app.restoreAgentDesign}
-            </button>
-          </Tooltip>
-          <button
-            onClick={dismissReplacedDesign}
-            className="text-warning/70 hover:text-warning transition-colors"
-            aria-label={t.app.dismiss}
-          >
-            <XMarkIcon className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-      {userError && (
-        <div className="shrink-0 flex items-center gap-3 px-4 py-2 bg-red-950/40 border-b border-red-800/50 font-mono text-[10px] text-red-300">
-          <span className="flex-1">{userError.message}</span>
-          {userError.retryExport && (
-            <button
-              onClick={handleDownload}
-              className="flex items-center gap-1 text-red-300 hover:text-red-100 transition-colors shrink-0"
-            >
-              <ArrowDownTrayIcon className="w-3.5 h-3.5" />
-              {t.app.exportZpl}
-            </button>
-          )}
-          <button
-            onClick={clearUserError}
-            className="text-red-400 hover:text-red-200 transition-colors"
-            aria-label={t.app.dismiss}
-          >
-            <XMarkIcon className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
+      {renderNotices()}
       {/* 桌面版：自绘标题栏（图标 + 名称 + 文档标签 + 窗口按钮），标签不再单独占一行。
           Web 版没有窗口，仍用原来独立的标签条。 */}
       {isDesktopShell && <TitleBar />}
@@ -602,56 +769,7 @@ export function AppShell() {
 
       <StatusBar />
 
-      {showZplImport && <ZplImportModal onClose={closeZplImport} />}
-      {mappingModalOpen && !connectWizardOpen && (
-        <VariableMappingModal
-          key={datasetKey ?? "none"}
-          onClose={closeMappingModal}
-          onImportCsv={openCsvPicker}
-        />
-      )}
-      {connectWizardOpen && <ConnectDataWizard />}
-      {/* Token gate: a doc/context swap leaves the local pending state stale, so
-          hide the dialog rather than let it hover over the new document. */}
-      {pendingImport && isCurrentDataContext(pendingImport.token) && (
-        <CsvImportConfirmDialog
-          pending={pendingImport}
-          onConfirm={confirmPendingImport}
-          onCancel={cancelPendingImport}
-        />
-      )}
-      {/* Replace confirm for fetched sources (excel/db); same token gate as the
-          sibling pending dialogs, and settleDatasetReplace re-checks on click. */}
-      {pendingDatasetReplace && isCurrentDataContext(pendingDatasetReplace.token) && (
-        <ConfirmDialog
-          message={formatTemplate(t.variables.csvReplaceCsvBodyFmt, {
-            old: pendingDatasetReplace.oldName,
-            new: pendingDatasetReplace.newName,
-          })}
-          confirmLabel={t.variables.csvReplaceAction}
-          cancelLabel={t.variables.cancel}
-          onConfirm={() => settleDatasetReplace(true)}
-          onCancel={() => settleDatasetReplace(false)}
-        />
-      )}
-      {outputSource && (
-        <OutputDialog
-          zpl={currentZpl}
-          source={outputSource}
-          facts={menuFlags}
-          onClose={closeOutput}
-          onPrintImage={handlePrint}
-          onPrintTspl={handlePrintTspl}
-          capturePreview={async () => (await canvasRef.current?.captureLabel()) ?? null}
-          onExportPdf={(scope) => (scope === "batch" ? exportBatchPdf() : exportPdf())}
-          onExportPng={handleExportPng}
-        />
-      )}
-      {pdfProgress && <PdfExportDialog progress={pdfProgress} onCancel={cancelPdfExport} />}
-      <PrinterSettingsModal />
-      <Gs1ContentModal />
-      <ContentBuilderModal />
-      <VariableBuilderModal />
+      {overlays}
     </div>
   );
 }

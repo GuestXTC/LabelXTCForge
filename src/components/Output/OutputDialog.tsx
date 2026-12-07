@@ -163,8 +163,8 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrin
           </div>
         )}
 
-        <div className="flex flex-1 min-h-0">
-          <div className="flex w-[340px] shrink-0 flex-col min-h-0">
+        <div className="output-body flex flex-1 min-h-0">
+          <div className="output-left flex w-[340px] shrink-0 flex-col min-h-0">
         {source === "label" && <PrintForm key={JSON.stringify(route)} route={route} />}
         {kind === "print" && (
           <div className="flex flex-col flex-1 min-h-0">

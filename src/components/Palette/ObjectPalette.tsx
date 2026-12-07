@@ -138,6 +138,26 @@ function PinButton({ entryId }: { entryId: string }) {
 
 /** Browse/search row: whole row drags onto the canvas (no grip). Search results
  *  show a pin star (`pinnable`); flat browse stays bare. */
+/** 触屏没有双击：手机布局下每行右上角给一个明确的「＋」，点一下就把对象放到画布中央。
+ *  桌面布局里 `.pal-add` 是 display:none，一行像素都不占，双击/拖拽照旧。 */
+function MobileAddButton({ entry }: { entry: AddableEntry }) {
+  return (
+    <button
+      type="button"
+      className="pal-add"
+      aria-label={entry.label}
+      title={entry.label}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        spawnCentered(entry);
+      }}
+    >
+      <span aria-hidden>+</span>
+    </button>
+  );
+}
+
 function BrowseRow({ entry, dragId, pinnable, onOpenMenu }: {
   entry: AddableEntry;
   dragId: string;
@@ -164,6 +184,7 @@ function BrowseRow({ entry, dragId, pinnable, onOpenMenu }: {
       <span className="flex w-full min-w-0 flex-col items-center leading-tight">
         <span className="w-full truncate text-[11px] text-text">{entry.label}</span>
       </span>
+      <MobileAddButton entry={entry} />
       {pinnable && <PinButton entryId={entry.id} />}
     </div>
   );
@@ -210,6 +231,7 @@ function FavoriteRow({ row, index, editing, onOpenMenu }: {
             <DragHandleIcon className="w-2 h-3.5" />
           </span>
         )}
+        {!editing && <MobileAddButton entry={entry} />}
         <IconSlot entry={entry} />
         <span className="flex w-full min-w-0 flex-col items-center leading-tight">
           <span className="w-full truncate text-[11px] text-text">{entry.label}</span>
