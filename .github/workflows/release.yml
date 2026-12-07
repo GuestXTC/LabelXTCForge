@@ -1,7 +1,24 @@
 name: Release
 
+# 本仓库（Windows 标签设计器）的发布流程：只出 Windows NSIS 安装包，
+# 直接发布成正式 Release，让 releases/latest/download/latest.json 立即可用
+# ——应用内更新读的就是这个地址。
+#
+# 与上游 ZPLab 的差异：上游要出 macOS/Ubuntu/msix/server/web 五套资产，
+# 本仓库只发 Windows；因此去掉了 matrix、msix、server-binaries、upload-web-dist
+# 这几个 job，保留它真正需要的「门禁 → Windows 构建 → 发布」。
+#
+# 只在手动 dispatch 时运行。目标 ref 决定版本号：
+#   从 main dispatch → 按 package.json 的版本新建 tag 并发布
+#   从已有 tag dispatch（gh workflow run release.yml --ref v0.10.2）
+#                  → 复用该 tag 发布，适合代码已打 tag 但还没发 Release 的情况
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 只构建不发布（产物留在 Actions artifacts）
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,77 +30,18 @@ jobs:
   gates:
     uses: ./.github/workflows/gates.yml
     with:
-      upload-dist: true
+      upload-dist: false
 
-  rust:
-    uses: ./.github/workflows/rust.yml
-
-  # Single creation point: tauri-action's own tag lookup races across matrix
-  # legs and can split assets over duplicate drafts (tauri-action#914).
-  create-release:
-    needs: [gates, rust]
-    # Tag, web zip and Pages are built from the prod commit.
-    if: github.ref == 'refs/heads/prod'
-    runs-on: ubuntu-latest
+  build:
+    needs: gates
+    runs-on: windows-latest
     permissions:
       contents: write
-    outputs:
-      release_id: ${{ steps.create.outputs.release_id }}
-    steps:
-      - id: create
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="v${{ needs.gates.outputs.version }}"
-          # Keep head off the gh pipe: piping into head masks a failed lookup
-          # (rate limit / 5xx) as "no draft" and would POST a duplicate.
-          DRAFTS=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
-            --jq ".[] | select(.tag_name==\"$TAG\" and .draft) | .id")
-          ID=$(printf '%s\n' "$DRAFTS" | head -n1)
-          # The tag is created at publish time from target_commitish, which defaults to main, so the draft must point at this run's commit.
-          if [ -n "$ID" ]; then
-            echo "reusing draft $ID, moving it to $GITHUB_SHA"
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" \
-              -f target_commitish="$GITHUB_SHA" > /dev/null
-          else
-            # prerelease default: 0.x must not become "latest" by a publish
-            # click alone (the updater endpoint serves releases/latest).
-            ID=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
-              -f tag_name="$TAG" \
-              -f target_commitish="$GITHUB_SHA" \
-              -f name="ZPLab $TAG" \
-              -f body="See the assets to download this version and install." \
-              -F draft=true -F prerelease=true --jq .id)
-          fi
-          echo "release_id=$ID" >> "$GITHUB_OUTPUT"
-
-  publish-tauri:
-    needs: create-release
-    permissions:
-      contents: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: macos-latest # Arm (M1+)
-            args: '--target aarch64-apple-darwin'
-          - platform: macos-latest # Intel, cross-compiled on the arm64 runner
-            args: '--target x86_64-apple-darwin'
-          # Oldest LTS with webkit2gtk-4.1, standard support until April 2027. glibc is forward compatible
-          # only, so a newer runner drops Debian 12 and Ubuntu 22.04. Moving the runner is a release decision.
-          - platform: ubuntu-22.04
-            args: ''
-          - platform: windows-latest
-            args: ''
-    runs-on: ${{ matrix.platform }}
+    env:
+      VERSION: ${{ needs.gates.outputs.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v7
-
-      - name: install dependencies (ubuntu only)
-        if: startsWith(matrix.platform, 'ubuntu')
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils libcups2-dev libdbus-1-dev
 
       - uses: pnpm/action-setup@v6
 
@@ -93,8 +51,6 @@ jobs:
           cache: pnpm
 
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - uses: swatinem/rust-cache@v2
         with:
@@ -102,134 +58,89 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # The SEA sidecar clones a node binary; the arm64 runner cross-builds
-      # x86_64, so that leg needs a target-arch node of the exact same version
-      # (the build script rejects a skew).
-      - name: fetch x86_64 node for the SEA sidecar
-        if: matrix.args == '--target x86_64-apple-darwin'
+      # 1) 两个版本号必须同步，否则安装包的 FileVersion 与 tag 对不上。
+      # 2) 同号只能发布一次：Release 已存在就直接失败，逼着先升版本号。
+      # 3) tag 已存在但还没有 Release 时复用该 tag，但要求它正好指向本次构建的
+      #    提交，免得出现「tag 停在旧提交、资产来自新提交」。
+      - name: version and tag guard
+        shell: bash
         run: |
-          V=$(node --version)
-          curl -fsSL "https://nodejs.org/dist/${V}/node-${V}-darwin-x64.tar.gz" | tar xz -C "$RUNNER_TEMP"
-          echo "ZPLAB_SEA_NODE=$RUNNER_TEMP/node-${V}-darwin-x64/bin/node" >> "$GITHUB_ENV"
+          set -euo pipefail
+          CARGO=$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -n1)
+          echo "package.json=$VERSION Cargo.toml=$CARGO"
+          [ "$CARGO" = "$VERSION" ] || { echo "::error::Cargo.toml 的版本与 package.json 不一致"; exit 1; }
 
-      # 顺序敏感：这里产出的 .sig 签的是**未做 Authenticode 签名**的 exe。
-      # 接入 SignPath 后，必须在返回已签名 exe 之后用同样的 minisign 私钥重签
-      # （tauri signer sign -f <已签名 exe>），并重写 latest.json 的 signature，
-      # 否则客户端会因签名不匹配拒绝安装。详见 docs/code-signing.md 第 3 节。
-      - uses: tauri-apps/tauri-action@v1
+          TAG="v$VERSION"
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > /dev/null 2>&1; then
+            echo "::error::$TAG 已经发布过，同号不重复发；请先升版本号"
+            exit 1
+          fi
+
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > /dev/null 2>&1; then
+            read -r TYPE SHA <<< "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type + " " + .object.sha')"
+            # 附注标签指向 tag 对象，还要再解一层才是提交。
+            if [ "$TYPE" = "tag" ]; then
+              SHA=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$SHA" --jq .object.sha)
+            fi
+            if [ "$SHA" != "$GITHUB_SHA" ]; then
+              echo "::error::$TAG 指向 $SHA，不是本次构建的 $GITHUB_SHA；请从 tag 触发，或先删掉这个未发布的 tag"
+              exit 1
+            fi
+            echo "TAG_EXISTS=1" >> "$GITHUB_ENV"
+            echo "复用已有 tag $TAG（尚无 Release）"
+          else
+            echo "TAG_EXISTS=0" >> "$GITHUB_ENV"
+            echo "将新建 tag $TAG"
+          fi
+
+      # 这里产出的 .sig 签的是**未做 Authenticode 签名**的 exe，与本地出包口径一致。
+      # 将来接入 SignPath 后必须在返回已签名 exe 之后用同一把 minisign 私钥重签，
+      # 详见 docs/code-signing.md 第 3 节。
+      - name: build nsis
+        run: pnpm tauri build --bundles nsis
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        with:
-          releaseId: ${{ needs.create-release.outputs.release_id }}
-          updaterJsonPreferNsis: true
-          args: ${{ matrix.args }}
 
-      - name: glibc floor
-        if: startsWith(matrix.platform, 'ubuntu')
-        run: |
-          # deb and rpm link the system glibc, so the floor is what RHEL 9 ships.
-          # The AppImage bundles the runner's libraries, so the guard does not lower its 2.35.
-          FLOOR=GLIBC_2.34
-          BIN="src-tauri/target/release/$(jq -r .mainBinaryName src-tauri/tauri.conf.json)"
-          MAX=$(objdump -T "$BIN" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
-          echo "$BIN requires ${MAX:?no glibc symbols found}, floor $FLOOR"
-          [ "$(printf '%s\n%s\n' "$MAX" "$FLOOR" | sort -V | tail -1)" = "$FLOOR" ] || { echo "$MAX is newer than the floor $FLOOR"; exit 1; }
-
-  server-binaries:
-    needs: [gates, create-release]
-    permissions:
-      contents: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: macos-latest
-            triple: aarch64-apple-darwin
-          - platform: macos-latest # Intel, cross-built on the arm64 runner
-            triple: x86_64-apple-darwin
-          - platform: ubuntu-22.04
-            triple: x86_64-unknown-linux-gnu
-          - platform: ubuntu-24.04-arm
-            triple: aarch64-unknown-linux-gnu
-          - platform: windows-latest
-            triple: x86_64-pc-windows-msvc
-    runs-on: ${{ matrix.platform }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: fetch x86_64 node
-        if: matrix.triple == 'x86_64-apple-darwin'
-        run: |
-          V=$(node --version)
-          curl -fsSL "https://nodejs.org/dist/${V}/node-${V}-darwin-x64.tar.gz" | tar xz -C "$RUNNER_TEMP"
-          echo "ZPLAB_SEA_NODE=$RUNNER_TEMP/node-${V}-darwin-x64/bin/node" >> "$GITHUB_ENV"
-
-      - run: pnpm --filter @zplab/server build:sea
-        env:
-          ZPLAB_SEA_TRIPLE: ${{ matrix.triple }}
-
-      # Rosetta on the arm64 runner runs the cross-built x86_64 binary too.
-      - run: pnpm --filter @zplab/server smoke:sea
-
-      - name: upload to draft release
+      - name: stage assets
         shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
         run: |
-          EXT=""
-          [ "$RUNNER_OS" = "Windows" ] && EXT=".exe"
-          STAGE="$RUNNER_TEMP/zplab-server"
+          set -euo pipefail
+          SRC="src-tauri/target/release/bundle/nsis"
+          STAGE="$RUNNER_TEMP/release"
           mkdir -p "$STAGE"
-          cp "packages/server/dist-sea/zplab-server$EXT" LICENSE THIRD-PARTY-LICENSES.md "$STAGE/"
-          cp .github/release/server-README.md "$STAGE/README.md"
-          # build.mjs embeds the runner's node, so its license matches by version.
-          curl -fsSL "https://raw.githubusercontent.com/nodejs/node/$(node --version)/LICENSE" -o "$STAGE/NODE-LICENSE"
-          ASSET="ZPLab_${{ needs.gates.outputs.version }}_server_${{ matrix.triple }}.tar.gz"
-          # macOS tar must not add ._ sidecars for the xattrs.
-          COPYFILE_DISABLE=1 tar -czf "$ASSET" -C "$RUNNER_TEMP" zplab-server
-          gh release upload "v${{ needs.gates.outputs.version }}" "$ASSET" --clobber
+          EXE="LabelXTCForge_${VERSION}_x64-setup.exe"
+          cp "$SRC/LabelXTCForge_${VERSION}_x64-setup.exe" "$STAGE/$EXE"
+          cp "$SRC/LabelXTCForge_${VERSION}_x64-setup.exe.sig" "$STAGE/$EXE.sig"
+          # 发布说明取本次提交信息，省得再维护一份 changelog。
+          git log -1 --pretty=%B > "$STAGE/notes.md"
+          node scripts/make-latest-json.mjs \
+            "$VERSION" "$STAGE/$EXE.sig" "$EXE" "$STAGE/notes.md" "$STAGE/latest.json"
+          ls -l "$STAGE"
 
-  msix:
-    needs: [gates, rust]
-    uses: ./.github/workflows/msix.yml
-
-  upload-web-dist:
-    needs: [gates, create-release]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/download-artifact@v8
+      - uses: actions/upload-artifact@v4
         with:
-          name: web-dist
-          path: dist
+          name: nsis-${{ env.VERSION }}
+          path: ${{ runner.temp }}/release/*
+          if-no-files-found: error
 
-      - name: stage the self-hosting readme
-        run: cp .github/release/web-README.md dist/README.md
-
-      - name: zip browser build
+      # 正式发布（非 draft、非 prerelease）：只有这样 releases/latest 才会指到新版本。
+      - name: publish release
+        if: inputs.dry_run == false
+        shell: bash
         run: |
-          cd dist
-          zip -r "../ZPLab_${{ needs.gates.outputs.version }}_web.zip" .
-
-      - name: upload to draft release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        # gh resolves the tag to the draft release even though the git ref
-        # does not exist until the release is published
-        run: gh release upload "v${{ needs.gates.outputs.version }}" "ZPLab_${{ needs.gates.outputs.version }}_web.zip" --clobber
+          set -euo pipefail
+          STAGE="$RUNNER_TEMP/release"
+          if [ "$TAG_EXISTS" = "1" ]; then
+            TARGET=(--verify-tag)
+          else
+            TARGET=(--target "$GITHUB_SHA")
+          fi
+          gh release create "v$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            "${TARGET[@]}" \
+            --title "LabelXTCForge v$VERSION" \
+            --notes-file "$STAGE/notes.md" \
+            "$STAGE/LabelXTCForge_${VERSION}_x64-setup.exe" \
+            "$STAGE/LabelXTCForge_${VERSION}_x64-setup.exe.sig" \
+            "$STAGE/latest.json"
