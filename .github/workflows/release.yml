@@ -83,8 +83,13 @@ jobs:
               SHA=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$SHA" --jq .object.sha)
             fi
             if [ "$SHA" != "$GITHUB_SHA" ]; then
-              echo "::error::$TAG 指向 $SHA，不是本次构建的 $GITHUB_SHA；请从 tag 触发，或先删掉这个未发布的 tag"
-              exit 1
+              if [ "${{ inputs.dry_run }}" = "true" ]; then
+                # 空跑只验工作流本身，不发布，所以允许 tag 停在别的提交上。
+                echo "::warning::$TAG 指向 $SHA，与本次构建的 $GITHUB_SHA 不同（dry run 放行）"
+              else
+                echo "::error::$TAG 指向 $SHA，不是本次构建的 $GITHUB_SHA；请从 tag 触发，或先删掉这个未发布的 tag"
+                exit 1
+              fi
             fi
             echo "TAG_EXISTS=1" >> "$GITHUB_ENV"
             echo "复用已有 tag $TAG（尚无 Release）"
