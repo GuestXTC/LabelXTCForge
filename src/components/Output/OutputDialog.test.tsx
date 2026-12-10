@@ -31,29 +31,7 @@ beforeEach(() => {
 });
 
 describe("OutputDialog", () => {
-  // 打印份数写在 ^PQ，属于设计本身；对话框里改它必须立刻同步到 label config。
-  it("edits the print quantity for the Zebra ways and stores it on the label", () => {
-    const r = showDialog();
-    const input = r.getByLabelText(en.label.printQuantity) as HTMLInputElement;
-    expect(input.value).toBe("1");
-    act(() => {
-      fireEvent.change(input, { target: { value: "5" } });
-    });
-    expect(useLabelStore.getState().label.printQuantity).toBe(5);
-    // 份数是设计状态，不还原会把排产提示的用例算成 5 份。
-    act(() => {
-      useLabelStore.getState().setLabelConfig({ printQuantity: undefined });
-    });
-  });
-
-  it("hides the quantity on the system way, whose copies belong to the OS dialog", () => {
-    const r = showDialog();
-    act(() => {
-      useLabelStore.getState().setOutputChoice({ printWay: "system" });
-    });
-    expect(r.queryByLabelText(en.label.printQuantity)).toBeNull();
-  });
-
+  // 份数字段的显示规则（何时在 ^PQ 上生效）由 OutputDialog.quantity.test.tsx 覆盖。
   it("opens on the ways to the printer and offers the file next to them", () => {
     const r = showDialog();
 

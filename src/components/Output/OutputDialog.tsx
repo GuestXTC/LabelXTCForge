@@ -9,6 +9,7 @@ import { useLabelStore, selectPrinterReading, selectEffectivePreviewProvider } f
 import { formatTemplate } from "../../lib/formatTemplate";
 import { isDesktopShell } from "../../lib/platform";
 import { needsRawChannel, type PrintWay } from "../../lib/printTarget";
+import { designQuantitySteersSend } from "../../lib/sendZpl";
 import { wayHint, wayLabel } from "../../lib/printWayText";
 import {
   effectiveKind,
@@ -32,7 +33,7 @@ import { RendererSelect } from "./RendererSelect";
 import { ZebraWayPanel } from "./ZebraWayPanel";
 import { PrintForm } from "./PrintForm";
 import { focusPrintForm, submitsPrintForm } from "./printFormSubmit";
-import { BoundedIntControl } from "../PrinterSettings/zplFieldPrimitives";
+import { PrintQuantityInput } from "../PrinterSettings/PrintQuantityInput";
 import { LabelPreview } from "./LabelPreview";
 
 interface Props {
@@ -98,8 +99,8 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrin
   // 焦点陷阱先抓关闭按钮，所以取值表单的聚焦排在它后面。
   useEffect(focusPrintForm, []);
   // 打印份数：Zebra 通道写进 ^PQ，一份 = 一张标签；系统打印交给操作系统的份数设置。
-  const printQuantity = useLabelStore((s) => s.label.printQuantity ?? 1);
-  const setLabelConfig = useLabelStore((s) => s.setLabelConfig);
+  // 召回格式和带 overlay 的页面按打印机里的字节打印，改 ^PQ 不会生效，这时不显示该字段。
+  const quantitySteersSend = useLabelStore(designQuantitySteersSend);
   const { sample, query } = useDocumentQuery(source, zpl);
   const waySegments: Segment<PrintWay>[] = ways.offered.map((key) => ({
     key,
@@ -183,21 +184,10 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrin
                   <SegmentedStrip label={loc.wayHeading} segments={waySegments} current={ways.way} onPick={ways.choose} />
                 </div>
               </div>
-              {ways.way !== "system" && (
-                <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-2">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-[12px] text-text">{t.label.printQuantity}</span>
-                    <span className="font-mono text-[10px] text-muted">^PQ</span>
-                  </div>
-                  <div className="w-24">
-                    <BoundedIntControl
-                      ariaLabel={t.label.printQuantity}
-                      min={1}
-                      max={9999}
-                      value={printQuantity}
-                      onChange={(v) => setLabelConfig({ printQuantity: v && v > 1 ? v : undefined })}
-                    />
-                  </div>
+              {/* The ZPL ways carry ^PQ to the printer. The system way prints one rendered image, and the OS dialog asks its own copies. */}
+              {source === "label" && ways.way !== "system" && quantitySteersSend && query.labels > 0 && (
+                <div className="px-3 py-2.5 border-b border-border">
+                  <PrintQuantityInput />
                 </div>
               )}
             </div>
