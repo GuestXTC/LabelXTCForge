@@ -1076,6 +1076,7 @@ const vi = {
   },
   app: {
     file: 'Tập tin',
+    templateLibrary: 'Template library',
     editMenu: 'Chỉnh sửa',
     helpMenu: 'Trợ giúp',
     quitMenu: 'Thoát',

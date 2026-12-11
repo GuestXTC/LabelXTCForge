@@ -1081,6 +1081,7 @@ const zhHans = {
 
   app: {
     file: '文件',
+    templateLibrary: '模板库',
     editMenu: '编辑',
     helpMenu: '帮助',
     quitMenu: '退出',

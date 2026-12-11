@@ -1081,6 +1081,7 @@ const bg = {
 
   app: {
     file: 'Файл',
+    templateLibrary: 'Template library',
     editMenu: 'Редактиране',
     helpMenu: 'Помощ',
     quitMenu: 'Изход',

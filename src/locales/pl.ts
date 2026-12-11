@@ -1081,6 +1081,7 @@ const pl = {
 
   app: {
     file: 'Plik',
+    templateLibrary: 'Template library',
     editMenu: 'Edycja',
     helpMenu: 'Pomoc',
     quitMenu: 'Zakończ',

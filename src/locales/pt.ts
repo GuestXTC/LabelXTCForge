@@ -1081,6 +1081,7 @@ const pt = {
 
   app: {
     file: 'Arquivo',
+    templateLibrary: 'Template library',
     editMenu: 'Editar',
     helpMenu: 'Ajuda',
     quitMenu: 'Sair',

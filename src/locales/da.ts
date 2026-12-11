@@ -1081,6 +1081,7 @@ const da = {
 
   app: {
     file: 'Fil',
+    templateLibrary: 'Template library',
     editMenu: 'Rediger',
     helpMenu: 'Hjælp',
     quitMenu: 'Afslut',

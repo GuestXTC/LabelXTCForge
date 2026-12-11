@@ -1081,6 +1081,7 @@ const no = {
 
   app: {
     file: 'Fil',
+    templateLibrary: 'Template library',
     editMenu: 'Rediger',
     helpMenu: 'Hjelp',
     quitMenu: 'Avslutt',

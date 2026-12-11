@@ -1081,6 +1081,7 @@ const fr = {
 
   app: {
     file: 'Fichier',
+    templateLibrary: 'Template library',
     editMenu: 'Édition',
     helpMenu: 'Aide',
     quitMenu: 'Quitter',

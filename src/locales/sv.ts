@@ -1081,6 +1081,7 @@ const sv = {
 
   app: {
     file: 'Fil',
+    templateLibrary: 'Template library',
     editMenu: 'Redigera',
     helpMenu: 'Hjälp',
     quitMenu: 'Avsluta',

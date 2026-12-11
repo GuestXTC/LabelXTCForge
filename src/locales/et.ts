@@ -1081,6 +1081,7 @@ const et = {
 
   app: {
     file: 'Fail',
+    templateLibrary: 'Template library',
     editMenu: 'Redigeeri',
     helpMenu: 'Abi',
     quitMenu: 'Välju',

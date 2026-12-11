@@ -1081,6 +1081,7 @@ const sr = {
 
   app: {
     file: 'Датотека',
+    templateLibrary: 'Template library',
     editMenu: 'Уређивање',
     helpMenu: 'Помоћ',
     quitMenu: 'Излаз',

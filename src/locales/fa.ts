@@ -1081,6 +1081,7 @@ const fa = {
 
   app: {
     file: 'فایل',
+    templateLibrary: 'Template library',
     editMenu: 'ویرایش',
     helpMenu: 'راهنما',
     quitMenu: 'خروج',

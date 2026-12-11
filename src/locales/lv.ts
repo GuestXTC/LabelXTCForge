@@ -1081,6 +1081,7 @@ const lv = {
 
   app: {
     file: 'Fails',
+    templateLibrary: 'Template library',
     editMenu: 'Rediģēt',
     helpMenu: 'Palīdzība',
     quitMenu: 'Iziet',

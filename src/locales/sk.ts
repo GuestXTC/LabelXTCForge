@@ -1081,6 +1081,7 @@ const sk = {
 
   app: {
     file: 'Súbor',
+    templateLibrary: 'Template library',
     editMenu: 'Upraviť',
     helpMenu: 'Pomocník',
     quitMenu: 'Ukončiť',

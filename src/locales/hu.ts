@@ -1081,6 +1081,7 @@ const hu = {
 
   app: {
     file: 'Fájl',
+    templateLibrary: 'Template library',
     editMenu: 'Szerkesztés',
     helpMenu: 'Súgó',
     quitMenu: 'Kilépés',

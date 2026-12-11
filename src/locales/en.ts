@@ -1081,6 +1081,7 @@ const en = {
 
   app: {
     file: 'File',
+    templateLibrary: 'Template library',
     editMenu: 'Edit',
     helpMenu: 'Help',
     quitMenu: 'Exit',

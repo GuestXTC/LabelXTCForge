@@ -1081,6 +1081,7 @@ const sl = {
 
   app: {
     file: 'Datoteka',
+    templateLibrary: 'Template library',
     editMenu: 'Urejanje',
     helpMenu: 'Pomoč',
     quitMenu: 'Izhod',
