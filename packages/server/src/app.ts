@@ -35,6 +35,15 @@ import type { Db } from "./db.js";
 import type { Printers } from "./printers.js";
 import { MAX_DEADLINE_MS, queryPrinter, replyLineSchema, sendResultSchema, sendToPrinter, type ReplyLine } from "./printerSocket.js";
 import {
+  finishJob,
+  getJob,
+  importLocalJobs,
+  listJobs,
+  startJob,
+  type LocalJobRow,
+  type PrintStatus,
+} from "./printJobs.js";
+import {
   addVersion,
   archiveTemplate,
   createTemplate,
@@ -127,7 +136,36 @@ const routes = {
       500: refusals[500],
     },
   }),
-  sendToPrinter: printerPost("sendToPrinter", "/printers/{id}/send", { zpl: z.string() }, json(sendResultSchema, "How the send ended"), "Send ZPL to a printer without waiting for a reply"),
+  // The send keeps its original body shape; the extra fields only annotate the
+  // print log, so an old client that sends `{ zpl }` still works unchanged.
+  sendToPrinter: createRoute({
+    method: "post",
+    operationId: "sendToPrinter",
+    path: "/printers/{id}/send",
+    summary: "Send ZPL to a printer without waiting for a reply",
+    security: [{ bearerAuth: [] }],
+    request: {
+      params: z.object({ id: z.string() }),
+      body: {
+        ...json(
+          strictBody({
+            zpl: z.string(),
+            templateId: z.string().optional(),
+            templateVersion: z.number().int().positive().optional(),
+            operator: z.string().optional(),
+            copies: z.number().int().min(1).max(999).optional(),
+          }, "request"),
+          "request",
+        ),
+        required: true,
+      },
+    },
+    responses: {
+      200: json(sendResultSchema, "How the send ended"),
+      404: json(toolErrorSchema, "No printer with this id"),
+      ...refusals,
+    },
+  }),
   queryPrinter: printerPost(
     "queryPrinter",
     "/printers/{id}/query",
@@ -182,6 +220,117 @@ const versionDetailSchema = templateVersionSchema.extend({ designFile: designFil
 const idParams = z.object({ id: z.string() });
 const versionParams = z.object({ id: z.string(), version: z.string().regex(/^\d+$/, "must be a version number") });
 const versionOf = (raw: string) => Number.parseInt(raw, 10);
+
+// ---- print log ----
+
+const printChannelSchema = z.enum(["native", "raw", "gdi", "auto", "local"]);
+const printStatusSchema = z.enum(["queued", "sent", "failed"]);
+
+const printJobSchema = z.object({
+  id: z.string(),
+  templateId: z.string().nullable(),
+  templateVersion: z.number().int().nullable(),
+  printerId: z.string(),
+  channel: printChannelSchema,
+  payload: z.string(),
+  dataSnapshot: z.string().nullable(),
+  copies: z.number().int(),
+  status: printStatusSchema,
+  error: z.string().nullable(),
+  operator: z.string().nullable(),
+  reprintOf: z.string().nullable(),
+  createdAt: z.string(),
+  finishedAt: z.string().nullable(),
+});
+
+const printJobPageSchema = z.object({
+  jobs: z.array(printJobSchema),
+  total: z.number().int(),
+  limit: z.number().int(),
+  offset: z.number().int(),
+});
+
+const printJobsQuery = z.object({
+  from: z.string().optional(),
+  to: z.string().optional(),
+  printer: z.string().optional(),
+  status: printStatusSchema.optional(),
+  operator: z.string().optional(),
+  // Query strings only; z.coerce would make the generated document a number.
+  limit: z.string().regex(/^\d+$/, "must be a number").optional(),
+  offset: z.string().regex(/^\d+$/, "must be a number").optional(),
+});
+
+const localJobRowSchema = z.object({
+  ts: z.number().int().nonnegative(),
+  transport: z.string(),
+  target: z.string(),
+  bytes: z.number().int().nonnegative(),
+  result: z.string(),
+  attempts: z.number().int().nonnegative(),
+  durationMs: z.number().int().nonnegative(),
+  detail: z.string().optional(),
+  payloadPath: z.string().optional(),
+});
+
+const printJobRoutes = {
+  list: createRoute({
+    method: "get",
+    operationId: "listPrintJobs",
+    path: "/print-jobs",
+    summary: "Search the print log by time, printer, status or operator",
+    security: [{ bearerAuth: [] }],
+    request: { query: printJobsQuery },
+    responses: {
+      200: json(printJobPageSchema, "One page of jobs, newest first, and the unpaged total"),
+      ...refusals,
+    },
+  }),
+  detail: createRoute({
+    method: "get",
+    operationId: "getPrintJob",
+    path: "/print-jobs/{id}",
+    summary: "One job with its payload and failure reason",
+    security: [{ bearerAuth: [] }],
+    request: { params: idParams },
+    responses: {
+      200: json(printJobSchema, "The job"),
+      404: json(toolErrorSchema, "No job with this id"),
+      ...refusals,
+    },
+  }),
+  reprint: createRoute({
+    method: "post",
+    operationId: "reprintJob",
+    path: "/print-jobs/{id}/reprint",
+    summary: "Send the same payload again and link the new job to the original",
+    security: [{ bearerAuth: [] }],
+    request: { params: idParams },
+    responses: {
+      200: json(printJobSchema, "The new job, with reprintOf set"),
+      404: json(toolErrorSchema, "No job with this id"),
+      409: json(toolErrorSchema, "The job has no printable payload, or its printer is gone"),
+      ...refusals,
+    },
+  }),
+  importLocal: createRoute({
+    method: "post",
+    operationId: "importLocalPrintJobs",
+    path: "/print-jobs/import",
+    summary: "Copy desktop-only records in, skipping ones already imported",
+    security: [{ bearerAuth: [] }],
+    request: {
+      body: {
+        ...json(strictBody({ rows: z.array(localJobRowSchema) }, "request"), "request"),
+        required: true,
+      },
+    },
+    responses: {
+      200: json(z.object({ imported: z.number().int(), skipped: z.number().int() }), "How many rows landed and how many were already there"),
+      ...refusals,
+    },
+  }),
+};
 
 const templateRoutes = {
   list: createRoute({
@@ -444,8 +593,65 @@ export function createApp({ token, version, printers, db }: AppOptions) {
   app.openapi(routes.sendToPrinter, async (c) => {
     const printer = printers.get(c.req.valid("param").id);
     if (!printer) return c.json(toolError("no such printer"), 404);
-    return c.json(await sendToPrinter(printer, c.req.valid("json").zpl), 200);
+    const { zpl, templateId, templateVersion, operator, copies } = c.req.valid("json");
+    const job = startJob(db, {
+      printerId: printer.id,
+      channel: "raw",
+      payload: zpl,
+      templateId: templateId ?? null,
+      templateVersion: templateVersion ?? null,
+      operator: operator ?? null,
+      copies: copies ?? 1,
+    });
+    const result = await sendToPrinter(printer, zpl);
+    finishJob(db, job.id, result.kind === "sent" ? "sent" : "failed", result.kind === "sent" ? undefined : result.kind);
+    return c.json(result, 200);
   });
+
+  app.openapi(printJobRoutes.list, (c) => {
+    const { from, to, printer, status, operator, limit, offset } = c.req.valid("query");
+    return c.json(
+      listJobs(db, {
+        ...(from ? { from } : {}),
+        ...(to ? { to } : {}),
+        ...(printer ? { printer } : {}),
+        ...(status ? { status: status as PrintStatus } : {}),
+        ...(operator ? { operator } : {}),
+        ...(limit ? { limit: Number.parseInt(limit, 10) } : {}),
+        ...(offset ? { offset: Number.parseInt(offset, 10) } : {}),
+      }),
+      200,
+    );
+  });
+  app.openapi(printJobRoutes.detail, (c) => {
+    const job = getJob(db, c.req.valid("param").id);
+    return job ? c.json(job, 200) : c.json(toolError("no such print job"), 404);
+  });
+  app.openapi(printJobRoutes.reprint, async (c) => {
+    const original = getJob(db, c.req.valid("param").id);
+    if (!original) return c.json(toolError("no such print job"), 404);
+    // Imported desktop rows carry "N bytes" or "file:<path>" instead of the bytes.
+    if (original.payload.startsWith("file:") || /^\d+ bytes$/.test(original.payload)) {
+      return c.json(toolError("this job has no printable payload; reprint from the source that produced it"), 409);
+    }
+    const printer = printers.get(original.printerId);
+    if (!printer) return c.json(toolError("the printer of this job is no longer configured"), 409);
+    const made = startJob(db, {
+      printerId: original.printerId,
+      channel: "raw",
+      payload: original.payload,
+      templateId: original.templateId,
+      templateVersion: original.templateVersion,
+      dataSnapshot: original.dataSnapshot,
+      copies: original.copies,
+      operator: original.operator,
+      reprintOf: original.id,
+    });
+    const result = await sendToPrinter(printer, original.payload);
+    const closed = finishJob(db, made.id, result.kind === "sent" ? "sent" : "failed", result.kind === "sent" ? undefined : result.kind);
+    return c.json(closed ?? made, 200);
+  });
+  app.openapi(printJobRoutes.importLocal, (c) => c.json(importLocalJobs(db, c.req.valid("json").rows as LocalJobRow[]), 200));
   app.openapi(routes.queryPrinter, (c) => {
     const printer = printers.get(c.req.valid("param").id);
     if (!printer) return c.json(toolError("no such printer"), 404);
