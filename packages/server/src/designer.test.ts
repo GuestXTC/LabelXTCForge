@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { createApp } from "./app.js";
+import { openDb } from "./db.js";
 import { withDesigner } from "./designer.js";
 import { stubPrinter } from "./printerStub.js";
 
@@ -22,7 +23,7 @@ writeFileSync(join(dir, ".env"), SECRET);
 writeFileSync(join(base, "secret.txt"), SECRET);
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 
-const app = withDesigner(createApp({ token: TOKEN, version: "test", printers: new Map() }), dir);
+const app = withDesigner(createApp({ token: TOKEN, version: "test", printers: new Map(), db: openDb(":memory:") }), dir);
 const auth = { authorization: `Bearer ${TOKEN}` };
 
 describe("the designer around the API", () => {
@@ -109,7 +110,7 @@ describe("the designer around the API", () => {
     const printer = await stubPrinter((socket) => {
       socket.once("data", () => socket.end("reply"));
     });
-    const served = withDesigner(createApp({ token: TOKEN, version: "test", printers: new Map([[printer.id, printer]]) }), dir);
+    const served = withDesigner(createApp({ token: TOKEN, version: "test", printers: new Map([[printer.id, printer]]), db: openDb(":memory:") }), dir);
     const res = await served.request("/api/v1/printers/stub/query", {
       method: "POST",
       headers: { ...auth, "content-type": "application/json" },

@@ -2,11 +2,12 @@ import { describe, it, expect } from "vitest";
 import type { Socket } from "node:net";
 import { demoLabel, designFile } from "@zplab/headless/testing";
 import { createApp } from "./app.js";
+import { openDb } from "./db.js";
 import type { Printer } from "./printers.js";
 import { deadPrinter, received, stubPrinter } from "./printerStub.js";
 
 const TOKEN = "test-token";
-const app = createApp({ token: TOKEN, version: "test", printers: new Map() });
+const app = createApp({ token: TOKEN, version: "test", printers: new Map(), db: openDb(":memory:") });
 
 type Body = Record<string, unknown>;
 
@@ -123,7 +124,7 @@ describe("public routes", () => {
 
 describe("the bearer gate", () => {
   it("refuses to build an app without a token", () => {
-    expect(() => createApp({ token: "", version: "test", printers: new Map() })).toThrow();
+    expect(() => createApp({ token: "", version: "test", printers: new Map(), db: openDb(":memory:") })).toThrow();
   });
 
   it("gates exactly the routes the document marks with security", async () => {
@@ -281,7 +282,7 @@ describe("rejections keep the ToolError shape", () => {
 });
 
 describe("printer routes", () => {
-  const appFor = (...printers: Printer[]) => createApp({ token: TOKEN, version: "test", printers: new Map(printers.map((p) => [p.id, p])) });
+  const appFor = (...printers: Printer[]) => createApp({ token: TOKEN, version: "test", printers: new Map(printers.map((p) => [p.id, p])), db: openDb(":memory:") });
   const appWithStub = async (serve: (socket: Socket) => void) => appFor(await stubPrinter(serve));
   const lines = async (res: Response) => (await res.text()).split("\n").filter(Boolean).map((line) => JSON.parse(line) as Body);
 

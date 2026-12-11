@@ -3,6 +3,7 @@ import type { Server } from "node:http";
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
+import { openDb } from "./db.js";
 import { withDesigner } from "./designer.js";
 import { parsePrinters } from "./printers.js";
 import { shutdown } from "./shutdown.js";
@@ -30,7 +31,13 @@ function main(): void {
   const designer = process.env.ZPLAB_DESIGNER_DIR;
   if (designer && !existsSync(join(designer, "index.html"))) fail("ZPLAB_DESIGNER_DIR must be the directory of a designer build, with its index.html");
 
-  const api = createApp({ token, version: process.env.ZPLAB_VERSION || "dev", printers: listed.printers });
+  const api = createApp({
+    token,
+    version: process.env.ZPLAB_VERSION || "dev",
+    printers: listed.printers,
+    // The template library and the print log live in one file; a container mounts it.
+    db: openDb(process.env.ZPLAB_DB || "zplab.db"),
+  });
   const app = designer ? withDesigner(api, designer) : api;
   // serve() types the result for HTTP/2 too, so the cast to Server is needed for plain HTTP.
   const server = serve({ fetch: app.fetch, hostname, port }, (info) => {

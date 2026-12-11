@@ -28,15 +28,31 @@ import {
   validateZpl,
   validateZplReportSchema,
   zplInputShape,
+  type DesignFileJson,
 } from "@zplab/headless";
 import { requireToken, toolError } from "./auth.js";
+import type { Db } from "./db.js";
 import type { Printers } from "./printers.js";
 import { MAX_DEADLINE_MS, queryPrinter, replyLineSchema, sendResultSchema, sendToPrinter, type ReplyLine } from "./printerSocket.js";
+import {
+  addVersion,
+  archiveTemplate,
+  createTemplate,
+  getTemplateWithCurrent,
+  getVersion,
+  listTemplates,
+  listVersions,
+  publishTemplate,
+  rollback,
+  TemplateError,
+  updateTemplate,
+} from "./templates.js";
 
 export interface AppOptions {
   token: string;
   version: string;
   printers: Printers;
+  db: Db;
 }
 
 /** Same bound as the MCP transport, see packages/mcp-server/src/http.ts. */
@@ -130,8 +146,221 @@ const routes = {
 
 export const noSuchRoute = (c: Context) => c.json(toolError("no such route"), 404);
 
+// ---- template library ----
+
+const templateStatusSchema = z.enum(["draft", "approved", "archived"]);
+
+const designFileSchema = z
+  .custom<DesignFileJson>((value) => typeof value === "object" && value !== null && "label" in value)
+  .meta({ type: "object", additionalProperties: {}, description: "A ZPLab design file, with its label and pages" });
+
+const templateSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  folder: z.string(),
+  widthMm: z.number(),
+  heightMm: z.number(),
+  dpi: z.number().int(),
+  status: templateStatusSchema,
+  currentVersion: z.number().int(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+const templateVersionSchema = z.object({
+  id: z.string(),
+  templateId: z.string(),
+  version: z.number().int(),
+  note: z.string().nullable(),
+  author: z.string().nullable(),
+  sha256: z.string(),
+  createdAt: z.string(),
+});
+
+const versionDetailSchema = templateVersionSchema.extend({ designFile: designFileSchema });
+
+const idParams = z.object({ id: z.string() });
+const versionParams = z.object({ id: z.string(), version: z.string().regex(/^\d+$/, "must be a version number") });
+const versionOf = (raw: string) => Number.parseInt(raw, 10);
+
+const templateRoutes = {
+  list: createRoute({
+    method: "get",
+    operationId: "listTemplates",
+    path: "/templates",
+    summary: "Search the template library",
+    security: [{ bearerAuth: [] }],
+    request: {
+      query: z.object({
+        folder: z.string().optional(),
+        q: z.string().optional(),
+        status: templateStatusSchema.optional().meta({ description: "Defaults to every status but archived." }),
+      }),
+    },
+    responses: { 200: json(z.object({ templates: z.array(templateSchema) }), "Newest first"), ...refusals },
+  }),
+  create: createRoute({
+    method: "post",
+    operationId: "createTemplate",
+    path: "/templates",
+    summary: "Create a template with its first version",
+    security: [{ bearerAuth: [] }],
+    request: {
+      body: {
+        ...json(
+          strictBody(
+            {
+              name: z.string().min(1),
+              folder: z.string().optional(),
+              designFile: designFileSchema,
+              note: z.string().optional(),
+              author: z.string().optional(),
+            },
+            INSIDE_DESIGN_FILE,
+          ),
+          "request",
+        ),
+        required: true,
+      },
+    },
+    responses: { 200: json(templateSchema, "The template"), ...refusals },
+  }),
+  detail: createRoute({
+    method: "get",
+    operationId: "getTemplate",
+    path: "/templates/{id}",
+    summary: "A template and the body of its current version",
+    security: [{ bearerAuth: [] }],
+    request: { params: idParams },
+    responses: {
+      200: json(z.object({ template: templateSchema, current: versionDetailSchema }), "The template and its head version"),
+      404: json(toolErrorSchema, "No template with this id"),
+      ...refusals,
+    },
+  }),
+  patch: createRoute({
+    method: "patch",
+    operationId: "patchTemplate",
+    path: "/templates/{id}",
+    summary: "Rename, move or re-status a template",
+    security: [{ bearerAuth: [] }],
+    request: {
+      params: idParams,
+      body: {
+        ...json(
+          strictBody({
+            name: z.string().min(1).optional(),
+            folder: z.string().optional(),
+            status: templateStatusSchema.optional().meta({ description: "archived is the same as DELETE." }),
+          }),
+          "request",
+        ),
+        required: true,
+      },
+    },
+    responses: {
+      200: json(templateSchema, "The template"),
+      404: json(toolErrorSchema, "No template with this id"),
+      ...refusals,
+    },
+  }),
+  remove: createRoute({
+    method: "delete",
+    operationId: "archiveTemplate",
+    path: "/templates/{id}",
+    summary: "Archive a template; its versions stay for the print log",
+    security: [{ bearerAuth: [] }],
+    request: { params: idParams },
+    responses: {
+      200: json(templateSchema, "The archived template"),
+      404: json(toolErrorSchema, "No template with this id"),
+      ...refusals,
+    },
+  }),
+  versions: createRoute({
+    method: "get",
+    operationId: "listTemplateVersions",
+    path: "/templates/{id}/versions",
+    summary: "The versions of a template, without their bodies",
+    security: [{ bearerAuth: [] }],
+    request: { params: idParams },
+    responses: {
+      200: json(z.object({ versions: z.array(templateVersionSchema) }), "Newest first"),
+      404: json(toolErrorSchema, "No template with this id"),
+      ...refusals,
+    },
+  }),
+  addVersion: createRoute({
+    method: "post",
+    operationId: "addTemplateVersion",
+    path: "/templates/{id}/versions",
+    summary: "Append a version and move the template's head to it",
+    security: [{ bearerAuth: [] }],
+    request: {
+      params: idParams,
+      body: {
+        ...json(
+          strictBody(
+            { designFile: designFileSchema, note: z.string().optional(), author: z.string().optional() },
+            INSIDE_DESIGN_FILE,
+          ),
+          "request",
+        ),
+        required: true,
+      },
+    },
+    responses: {
+      200: json(templateVersionSchema, "The new version"),
+      404: json(toolErrorSchema, "No template with this id"),
+      409: json(toolErrorSchema, "The template is archived"),
+      ...refusals,
+    },
+  }),
+  versionDetail: createRoute({
+    method: "get",
+    operationId: "getTemplateVersion",
+    path: "/templates/{id}/versions/{version}",
+    summary: "The body of one version",
+    security: [{ bearerAuth: [] }],
+    request: { params: versionParams },
+    responses: {
+      200: json(versionDetailSchema, "The version and its design"),
+      404: json(toolErrorSchema, "No such template or version"),
+      ...refusals,
+    },
+  }),
+  rollback: createRoute({
+    method: "post",
+    operationId: "rollbackTemplate",
+    path: "/templates/{id}/rollback/{version}",
+    summary: "Copy an old version into a new head version",
+    security: [{ bearerAuth: [] }],
+    request: { params: versionParams },
+    responses: {
+      200: json(templateVersionSchema, "The new version"),
+      404: json(toolErrorSchema, "No such template or version"),
+      409: json(toolErrorSchema, "The template is archived"),
+      ...refusals,
+    },
+  }),
+  publish: createRoute({
+    method: "post",
+    operationId: "publishTemplate",
+    path: "/templates/{id}/publish",
+    summary: "Mark a draft as approved",
+    security: [{ bearerAuth: [] }],
+    request: { params: idParams },
+    responses: {
+      200: json(templateSchema, "The approved template"),
+      404: json(toolErrorSchema, "No template with this id"),
+      409: json(toolErrorSchema, "The template is archived"),
+      ...refusals,
+    },
+  }),
+};
+
 /** The app without a listener, so tests drive it through `app.request()`. */
-export function createApp({ token, version, printers }: AppOptions) {
+export function createApp({ token, version, printers, db }: AppOptions) {
   if (token === "") throw new Error("the bearer token must not be empty");
   const app = new OpenAPIHono({
     defaultHook: (result, c) => (result.success ? undefined : c.json(schemaToolError(result.error, "body"), 400)),
@@ -139,6 +368,7 @@ export function createApp({ token, version, printers }: AppOptions) {
 
   // Hono and the validator answer in plain text, so every refusal is mapped to the ToolError shape.
   app.onError((err, c) => {
+    if (err instanceof TemplateError) return c.json(toolError(err.message), err.code === "not_found" ? 404 : 409);
     if (err instanceof HTTPException) return c.json(toolError(err.message || "request refused"), err.status);
     process.stderr.write(`${err.stack ?? err.message}\n`);
     return c.json(toolError("internal error"), 500);
@@ -182,6 +412,32 @@ export function createApp({ token, version, printers }: AppOptions) {
     return r.ok ? c.json(r, 200) : c.json(r, 400);
   });
   app.openapi(routes.schema, (c) => c.json(getSchema(), 200));
+
+  app.openapi(templateRoutes.list, (c) => {
+    const { folder, q, status } = c.req.valid("query");
+    return c.json({ templates: listTemplates(db, { folder, q, status }) }, 200);
+  });
+  app.openapi(templateRoutes.create, (c) => c.json(createTemplate(db, c.req.valid("json")), 200));
+  app.openapi(templateRoutes.detail, (c) => c.json(getTemplateWithCurrent(db, c.req.valid("param").id), 200));
+  app.openapi(templateRoutes.patch, (c) => {
+    const { id } = c.req.valid("param");
+    return c.json(updateTemplate(db, id, c.req.valid("json")), 200);
+  });
+  app.openapi(templateRoutes.remove, (c) => c.json(archiveTemplate(db, c.req.valid("param").id), 200));
+  app.openapi(templateRoutes.versions, (c) => c.json({ versions: listVersions(db, c.req.valid("param").id) }, 200));
+  app.openapi(templateRoutes.addVersion, (c) => {
+    const { id } = c.req.valid("param");
+    return c.json(addVersion(db, id, c.req.valid("json")), 200);
+  });
+  app.openapi(templateRoutes.versionDetail, (c) => {
+    const { id, version } = c.req.valid("param");
+    return c.json(getVersion(db, id, versionOf(version)), 200);
+  });
+  app.openapi(templateRoutes.rollback, (c) => {
+    const { id, version } = c.req.valid("param");
+    return c.json(rollback(db, id, versionOf(version)), 200);
+  });
+  app.openapi(templateRoutes.publish, (c) => c.json(publishTemplate(db, c.req.valid("param").id), 200));
 
   // The answer leaves out host and port, since a printer is named by id.
   app.openapi(routes.printers, (c) => c.json({ printers: [...printers.values()].map(({ id, name }) => ({ id, name })) }, 200));
