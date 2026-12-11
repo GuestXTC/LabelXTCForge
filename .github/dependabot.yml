@@ -31,6 +31,12 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # windows-sys jumped 0.61 -> 0.101 (new versioning scheme). In 0.101 the
+      # JobObjects functions are gated behind Win32_Security, so the bump needs
+      # a manual feature-list fix in Cargo.toml instead of an automatic PR.
+      - dependency-name: windows-sys
+        update-types: ["version-update:semver-major"]
 
   # GitHub Actions used in .github/workflows/
   - package-ecosystem: github-actions
