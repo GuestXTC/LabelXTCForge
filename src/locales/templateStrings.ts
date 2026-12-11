@@ -21,6 +21,8 @@ export interface TemplateStrings {
   status: string;
   open: string;
   saveVersion: string;
+  importFromFile: string;
+  importDesignOnly: string;
   newFromCurrent: string;
   publish: string;
   archive: string;
@@ -55,6 +57,8 @@ const en: TemplateStrings = {
   status: "Status",
   open: "Open",
   saveVersion: "Save as new version",
+  importFromFile: "From file…",
+  importDesignOnly: "Only design files saved by this app can be imported here. Open other formats on the canvas first, then save them as a new version.",
   newFromCurrent: "New template from current design",
   publish: "Publish",
   archive: "Archive",
@@ -89,6 +93,8 @@ const zhHans: TemplateStrings = {
   status: "状态",
   open: "打开",
   saveVersion: "另存为新版本",
+  importFromFile: "从文件…",
+  importDesignOnly: "只能导入本应用保存的设计文件；其它格式请先在画布中打开，再另存为新版本。",
   newFromCurrent: "用当前设计新建模板",
   publish: "发布",
   archive: "归档",
@@ -123,6 +129,8 @@ const zhHant: TemplateStrings = {
   status: "狀態",
   open: "開啟",
   saveVersion: "另存為新版本",
+  importFromFile: "從檔案…",
+  importDesignOnly: "只能匯入本應用程式儲存的設計檔；其它格式請先在畫布中開啟，再另存為新版本。",
   newFromCurrent: "用目前設計新增範本",
   publish: "發佈",
   archive: "封存",

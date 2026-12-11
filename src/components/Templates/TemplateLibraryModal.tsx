@@ -6,7 +6,8 @@ import { templateStringsFor, type TemplateStrings } from "../../locales/template
 import { failureText, type TemplateFailure, type TemplateResult, type TemplateSummary, type TemplateVersionSummary } from "../../lib/templateApi";
 import * as api from "../../lib/templateApi";
 import { openDocument } from "../../lib/documentTabs";
-import { openLabelFileText } from "../../lib/openLabelFile";
+import { classifyLabelFile, openLabelFileText } from "../../lib/openLabelFile";
+import { DESIGN_OPEN_FILTER, pickFileText } from "../../lib/fileDialogs";
 import { DialogShell } from "../ui/DialogShell";
 import { DialogHeader } from "../ui/DialogHeader";
 
@@ -124,6 +125,28 @@ function Drawer({ t, onClose }: { t: TemplateStrings; onClose: () => void }) {
 
   const saveVersion = async (row: TemplateSummary) => {
     const version = await run(() => api.addTemplateVersion(row.id, { designFile: snapshot() }));
+    if (!version) return;
+    setNotice(t.versionSavedFmt.replace("{version}", String(version.version)));
+    await load();
+    setSelected(row.id);
+  };
+
+  /** Imports a saved design as a new version without replacing the open canvas. */
+  const importVersion = async (row: TemplateSummary) => {
+    const picked = await pickFileText(DESIGN_OPEN_FILTER);
+    if (!picked) return;
+    if (classifyLabelFile(picked.text) !== "design") {
+      setNotice(t.importDesignOnly);
+      return;
+    }
+    let designFile: unknown;
+    try {
+      designFile = JSON.parse(picked.text.replace(/^\uFEFF/, ""));
+    } catch {
+      setNotice(t.importDesignOnly);
+      return;
+    }
+    const version = await run(() => api.addTemplateVersion(row.id, { designFile }));
     if (!version) return;
     setNotice(t.versionSavedFmt.replace("{version}", String(version.version)));
     await load();
@@ -278,6 +301,14 @@ function Drawer({ t, onClose }: { t: TemplateStrings; onClose: () => void }) {
                   className="rounded border border-border px-2.5 py-1 text-xs text-text hover:bg-surface-2 disabled:opacity-40"
                 >
                   {t.saveVersion}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || selectedRow.status === "archived"}
+                  onClick={() => void importVersion(selectedRow)}
+                  className="rounded border border-border px-2.5 py-1 text-xs text-text hover:bg-surface-2 disabled:opacity-40"
+                >
+                  {t.importFromFile}
                 </button>
                 {selectedRow.status === "draft" && (
                   <button
