@@ -1,0 +1,25 @@
+name: fix-attribution
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm attribution:gen
+      - run: |
+          git config user.name "GuestXTC"
+          git config user.email "GuestXTC@users.noreply.gitee.com"
+          git add THIRD-PARTY-LICENSES.md
+          if git diff --cached --quiet; then echo "already fresh"; exit 0; fi
+          git commit -m "0.10.5: 重生成 THIRD-PARTY-LICENSES.md（cross-spawn / minimatch 升级）"
+          git push
