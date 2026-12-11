@@ -59,6 +59,7 @@ import { openExternal, REPO_URL } from "../lib/openExternal";
 import { PdfExportDialog } from "./Output/PdfExportDialog";
 import { usePdfExport } from "../hooks/usePdfExport";
 import { PrinterSettingsModal } from "./PrinterSettings/PrinterSettingsModal";
+import { TemplateLibraryModal } from "./Templates/TemplateLibraryModal";
 import { Gs1ContentModal } from "./Barcode/Gs1ContentModal";
 import { ContentBuilderModal } from "./Barcode/ContentBuilderModal";
 import { VariableBuilderModal } from "./Properties/VariableBuilderModal";
@@ -111,6 +112,7 @@ export function AppShell() {
   const selectObject = useLabelStore((s) => s.selectObject);
   const addPage = useLabelStore((s) => s.addPage);
   const setPrinterSettingsTab = useLabelStore((s) => s.setPrinterSettingsTab);
+  const setTemplateLibraryOpen = useLabelStore((s) => s.setTemplateLibraryOpen);
   const theme = useLabelStore((s) => s.theme);
   const setTheme = useLabelStore((s) => s.setTheme);
   const locale = useLabelStore((s) => s.locale);
@@ -247,6 +249,7 @@ export function AppShell() {
     exportBatch: handleExportBatch,
     openDesign: handleOpen,
     saveDesign: handleSave,
+    templateLibrary: () => setTemplateLibraryOpen(true),
     importCsv: openCsvPicker,
     connectData: openConnectWizard,
     output: openOutput,
@@ -437,6 +440,7 @@ export function AppShell() {
       )}
       {pdfProgress && <PdfExportDialog progress={pdfProgress} onCancel={cancelPdfExport} />}
       <PrinterSettingsModal />
+      <TemplateLibraryModal />
       <Gs1ContentModal />
       <ContentBuilderModal />
       <VariableBuilderModal />

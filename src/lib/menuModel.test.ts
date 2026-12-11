@@ -26,7 +26,7 @@ describe("buildMenuModel", () => {
     const m = buildMenuModel(en, FLAGS);
     expect(ids(m)).toEqual([
       "new", "addPage", "importZpl", "settings", "exportZpl", "output",
-      "openDesign", "saveDesign", "importCsv",
+      "openDesign", "saveDesign", "templateLibrary", "importCsv",
     ]);
     expect(m.file).toHaveLength(4);
   });
@@ -98,8 +98,8 @@ describe("buildMenuModel", () => {
     const desktop = buildMenuModel(en, { ...FLAGS, connectDataWizard: true });
     expect(byId(desktop, "importCsv")).toBeUndefined();
     expect(byId(desktop, "connectData")).toBeDefined();
-    // Replaces the CSV slot (after saveDesign), not an extra entry.
-    expect(ids(desktop).indexOf("connectData")).toBe(ids(desktop).indexOf("saveDesign") + 1);
+    // Replaces the CSV slot (after saveDesign and the template library), not an extra entry.
+    expect(ids(desktop).indexOf("connectData")).toBe(ids(desktop).indexOf("saveDesign") + 2);
   });
 
   it("appends the quit section only on desktop", () => {
