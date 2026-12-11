@@ -194,6 +194,8 @@ export interface UiSlice {
   printerSettingsTab: PrinterSettingsTab | null;
   /** The template library drawer. Transient; it has nothing to restore. */
   templateLibraryOpen: boolean;
+  /** The print-log drawer. Transient as well. */
+  printJobsOpen: boolean;
   /** Cross-component trigger for the output dialog. `null` keeps it closed. */
   outputSource: OutputSource | null;
   /** Session memory only, so a restart begins neutral. */
@@ -266,6 +268,7 @@ export interface UiSlice {
   setAlignRef: (ref: AlignSelectionRef) => void;
   setPrinterSettingsTab: (tab: PrinterSettingsTab | null) => void;
   setTemplateLibraryOpen: (open: boolean) => void;
+  setPrintJobsOpen: (open: boolean) => void;
   openOutput: (source: OutputSource) => void;
   closeOutput: () => void;
   setOutputChoice: (patch: Partial<OutputChoice>) => void;
@@ -342,6 +345,7 @@ function defaultUiPrefs(): UiPrefs {
 }
 
 type DocumentUiReset = Pick<LabelState, 'mappingModalOpen' | 'connectWizardOpen' | 'printerSettingsTab' | 'templateLibraryOpen'
+  | 'printJobsOpen'
   | 'pickingRfidPosition' | 'gs1BuilderObjectId' | 'contentBuilderObjectId' | 'variableBuilderObjectId' | 'propsPreview'>;
 
 /** Reset by every writer that replaces the document: nothing here may outlive the document it was keyed to. */
@@ -351,6 +355,7 @@ export function resetDocumentUi(): DocumentUiReset {
     connectWizardOpen: false,
     printerSettingsTab: null,
     templateLibraryOpen: false,
+    printJobsOpen: false,
     pickingRfidPosition: false,
     gs1BuilderObjectId: null,
     contentBuilderObjectId: null,
@@ -384,6 +389,7 @@ export const createUiSlice: StateCreator<LabelState, [], [], UiSlice> = (set, ge
   rulerGuides: NO_RULER_GUIDES,
   printerSettingsTab: null,
   templateLibraryOpen: false,
+  printJobsOpen: false,
   outputSource: null,
   outputChoice: defaultOutputChoice(isDesktopShell),
   gs1BuilderObjectId: null,
@@ -570,6 +576,7 @@ export const createUiSlice: StateCreator<LabelState, [], [], UiSlice> = (set, ge
   // outlive the flow that started it.
   setPrinterSettingsTab: (tab) => set({ printerSettingsTab: tab, pickingRfidPosition: false }),
   setTemplateLibraryOpen: (open) => set({ templateLibraryOpen: open }),
+  setPrintJobsOpen: (open) => set({ printJobsOpen: open }),
   openOutput: (source) => set({ outputSource: source }),
   closeOutput: () => set({ outputSource: null }),
   setOutputChoice: (patch) => set((state) => ({ outputChoice: { ...state.outputChoice, ...patch } })),
