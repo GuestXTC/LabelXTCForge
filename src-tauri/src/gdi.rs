@@ -46,7 +46,10 @@ pub async fn print_gdi_bitmap(
     .map_err(|e| format!("bad payload: {e}"))?;
   let expected = bitmap_len(width, height);
   if bits.len() != expected {
-    return Err(format!("bitmap is {} bytes, expected {expected}", bits.len()));
+    return Err(format!(
+      "bitmap is {} bytes, expected {expected}",
+      bits.len()
+    ));
   }
 
   #[cfg(windows)]
@@ -54,10 +57,11 @@ pub async fn print_gdi_bitmap(
     let bytes = bits.len();
     let target = printer.clone();
     let started = std::time::Instant::now();
-    let outcome = tauri::async_runtime::spawn_blocking(move || imp::draw(&target, &bits, width, height))
-      .await
-      .map_err(|e| e.to_string())
-      .and_then(|r| r);
+    let outcome =
+      tauri::async_runtime::spawn_blocking(move || imp::draw(&target, &bits, width, height))
+        .await
+        .map_err(|e| e.to_string())
+        .and_then(|r| r);
     crate::print_log::append(&crate::print_log::PrintLogEntry {
       ts: now_ms(),
       transport: "local-gdi".to_string(),
@@ -71,7 +75,12 @@ pub async fn print_gdi_bitmap(
       payload_path: None,
     });
     outcome?;
-    Ok(GdiPrintResult { bytes, width, height, dpi })
+    Ok(GdiPrintResult {
+      bytes,
+      width,
+      height,
+      dpi,
+    })
   }
   #[cfg(not(windows))]
   {
@@ -80,6 +89,7 @@ pub async fn print_gdi_bitmap(
   }
 }
 
+#[cfg(windows)]
 fn now_ms() -> u64 {
   std::time::SystemTime::now()
     .duration_since(std::time::UNIX_EPOCH)
@@ -139,7 +149,12 @@ mod imp {
 
   #[link(name = "gdi32")]
   extern "system" {
-    fn CreateDCW(driver: *const u16, device: *const u16, port: *const u16, devmode: *const c_void) -> Hdc;
+    fn CreateDCW(
+      driver: *const u16,
+      device: *const u16,
+      port: *const u16,
+      devmode: *const c_void,
+    ) -> Hdc;
     fn DeleteDC(hdc: Hdc) -> i32;
     fn SetMapMode(hdc: Hdc, mode: i32) -> i32;
     fn StartDocW(hdc: Hdc, di: *const DocInfoW) -> i32;
@@ -164,7 +179,10 @@ mod imp {
   }
 
   fn wide(text: &str) -> Vec<u16> {
-    OsStr::new(text).encode_wide().chain(std::iter::once(0)).collect()
+    OsStr::new(text)
+      .encode_wide()
+      .chain(std::iter::once(0))
+      .collect()
   }
 
   pub fn draw(printer: &str, bits: &[u8], width: u32, height: u32) -> Result<(), String> {
@@ -172,9 +190,19 @@ mod imp {
     let driver = wide("WINSPOOL");
     let device = wide(printer);
     let doc = wide("LabelXTCForge");
-    let hdc = unsafe { CreateDCW(driver.as_ptr(), device.as_ptr(), std::ptr::null(), std::ptr::null()) };
+    let hdc = unsafe {
+      CreateDCW(
+        driver.as_ptr(),
+        device.as_ptr(),
+        std::ptr::null(),
+        std::ptr::null(),
+      )
+    };
     if hdc.is_null() {
-      return Err(format!("cannot open the queue {printer} (win32 error {})", std::io::Error::last_os_error()));
+      return Err(format!(
+        "cannot open the queue {printer} (win32 error {})",
+        std::io::Error::last_os_error()
+      ));
     }
     // One device pixel per bitmap pixel; the front end already rendered at the head's dpi.
     unsafe { SetMapMode(hdc, MM_TEXT) };
@@ -204,31 +232,52 @@ mod imp {
       // 1bpp palette: index 0 = white, 1 = black, the same bit sense as the
       // front end's raster (1 = ink), so the bytes need no inversion.
       colors: [
-        RgbQuad { blue: 255, green: 255, red: 255, reserved: 0 },
-        RgbQuad { blue: 0, green: 0, red: 0, reserved: 0 },
+        RgbQuad {
+          blue: 255,
+          green: 255,
+          red: 255,
+          reserved: 0,
+        },
+        RgbQuad {
+          blue: 0,
+          green: 0,
+          red: 0,
+          reserved: 0,
+        },
       ],
     };
 
-    let finish = |hdc: Hdc, started: bool, page: bool, ok: Result<(), String>| -> Result<(), String> {
-      unsafe {
-        if page {
-          let _ = EndPage(hdc);
+    let finish =
+      |hdc: Hdc, started: bool, page: bool, ok: Result<(), String>| -> Result<(), String> {
+        unsafe {
+          if page {
+            let _ = EndPage(hdc);
+          }
+          if started {
+            let _ = EndDoc(hdc);
+          }
+          let _ = DeleteDC(hdc);
         }
-        if started {
-          let _ = EndDoc(hdc);
-        }
-        let _ = DeleteDC(hdc);
-      }
-      ok
-    };
+        ok
+      };
 
     let started = unsafe { StartDocW(hdc, &info) };
     if started <= 0 {
-      return finish(hdc, false, false, Err(format!("StartDoc failed for {printer}")));
+      return finish(
+        hdc,
+        false,
+        false,
+        Err(format!("StartDoc failed for {printer}")),
+      );
     }
     let page = unsafe { StartPage(hdc) };
     if page <= 0 {
-      return finish(hdc, true, false, Err(format!("StartPage failed for {printer}")));
+      return finish(
+        hdc,
+        true,
+        false,
+        Err(format!("StartPage failed for {printer}")),
+      );
     }
     let blit = unsafe {
       StretchDIBits(
@@ -248,13 +297,28 @@ mod imp {
       )
     };
     if blit <= 0 {
-      return finish(hdc, true, true, Err(format!("StretchDIBits failed for {printer}")));
+      return finish(
+        hdc,
+        true,
+        true,
+        Err(format!("StretchDIBits failed for {printer}")),
+      );
     }
     if unsafe { EndPage(hdc) } <= 0 {
-      return finish(hdc, true, false, Err(format!("EndPage failed for {printer}")));
+      return finish(
+        hdc,
+        true,
+        false,
+        Err(format!("EndPage failed for {printer}")),
+      );
     }
     if unsafe { EndDoc(hdc) } <= 0 {
-      return finish(hdc, false, false, Err(format!("EndDoc failed for {printer}")));
+      return finish(
+        hdc,
+        false,
+        false,
+        Err(format!("EndDoc failed for {printer}")),
+      );
     }
     unsafe {
       let _ = DeleteDC(hdc);

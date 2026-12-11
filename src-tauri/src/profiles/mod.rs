@@ -127,7 +127,11 @@ pub fn score(profile: &Profile, info: &DeviceInfo) -> u32 {
 /// Picks the best-scoring profile; a manual id wins outright. Ties keep the
 /// earlier profile, so a brand-only VID match resolves to the first listed
 /// model of that brand instead of flapping.
-pub fn resolve<'a>(profiles: &'a [Profile], info: &DeviceInfo, manual: Option<&str>) -> Option<&'a Profile> {
+pub fn resolve<'a>(
+  profiles: &'a [Profile],
+  info: &DeviceInfo,
+  manual: Option<&str>,
+) -> Option<&'a Profile> {
   if let Some(id) = manual {
     if let Some(picked) = profiles.iter().find(|p| p.id == id) {
       return Some(picked);
@@ -207,7 +211,10 @@ pub fn list_profiles() -> Vec<Profile> {
 /// attempted here: the spooler does not expose it, so driver and queue names
 /// are the only honest signals on this path.
 #[tauri::command]
-pub async fn resolve_printer_profile(printer: String, manual: Option<String>) -> Result<ProfileResolution, String> {
+pub async fn resolve_printer_profile(
+  printer: String,
+  manual: Option<String>,
+) -> Result<ProfileResolution, String> {
   let info = tauri::async_runtime::spawn_blocking(move || {
     printers::get_printers()
       .into_iter()
@@ -260,7 +267,9 @@ mod tests {
     ids.sort_unstable();
     ids.dedup();
     assert_eq!(ids.len(), 10);
-    assert!(profiles.iter().all(|p| !p.pdl.is_empty() && !p.dpi.is_empty()));
+    assert!(profiles
+      .iter()
+      .all(|p| !p.pdl.is_empty() && !p.dpi.is_empty()));
   }
 
   #[test]
@@ -269,7 +278,12 @@ mod tests {
     for profile in &profiles {
       let info = sample(&profile.match_);
       let picked = resolve(&profiles, &info, None);
-      assert_eq!(picked.map(|p| p.id.as_str()), Some(profile.id.as_str()), "{}", profile.id);
+      assert_eq!(
+        picked.map(|p| p.id.as_str()),
+        Some(profile.id.as_str()),
+        "{}",
+        profile.id
+      );
     }
   }
 
@@ -280,7 +294,10 @@ mod tests {
       usb_vid: Some("0a5f".into()),
       ..DeviceInfo::default()
     };
-    assert_eq!(resolve(&profiles, &info, None).map(|p| p.id.as_str()), Some("zebra-zd230"));
+    assert_eq!(
+      resolve(&profiles, &info, None).map(|p| p.id.as_str()),
+      Some("zebra-zd230")
+    );
   }
 
   #[test]
@@ -297,7 +314,13 @@ mod tests {
   #[test]
   fn a_manual_pick_wins_even_when_the_sample_matches_another() {
     let profiles = builtin();
-    let info = sample(&profiles.iter().find(|p| p.id == "zebra-zd230").unwrap().match_);
+    let info = sample(
+      &profiles
+        .iter()
+        .find(|p| p.id == "zebra-zd230")
+        .unwrap()
+        .match_,
+    );
     let picked = resolve(&profiles, &info, Some("zebra-zd411"));
     assert_eq!(picked.map(|p| p.id.as_str()), Some("zebra-zd411"));
   }

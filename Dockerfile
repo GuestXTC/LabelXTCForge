@@ -32,7 +32,9 @@ WORKDIR /app
 COPY --from=server-bundle /app/packages/server/dist-sea/zplab-server.cjs ./zplab-server.cjs
 COPY --from=server-bundle /app/LICENSE /app/THIRD-PARTY-LICENSES.md ./
 COPY --from=designer /app/dist ./designer
-ENV ZPLAB_HOST=0.0.0.0 ZPLAB_PORT=8787 ZPLAB_DESIGNER_DIR=/app/designer
+# The template library and print log are a SQLite file, and the process runs as node, so give it a writable home.
+RUN mkdir -p /app/data && chown node:node /app/data
+ENV ZPLAB_HOST=0.0.0.0 ZPLAB_PORT=8787 ZPLAB_DESIGNER_DIR=/app/designer ZPLAB_DB=/app/data/zplab.db
 EXPOSE 8787
 USER node
 # A one-second start does not need the default 30 s probe interval.

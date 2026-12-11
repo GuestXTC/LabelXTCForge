@@ -249,7 +249,9 @@ fn port_kind(port: &str) -> &'static str {
 pub async fn probe_local_printer(printer: String) -> Result<LocalProbe, String> {
   let queue = printer.clone();
   let found = tauri::async_runtime::spawn_blocking(move || {
-    printers::get_printers().into_iter().find(|p| p.system_name == queue)
+    printers::get_printers()
+      .into_iter()
+      .find(|p| p.system_name == queue)
   })
   .await
   .map_err(|e| e.to_string())?;
