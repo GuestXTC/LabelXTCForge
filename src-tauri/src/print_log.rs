@@ -47,6 +47,10 @@ pub struct PrintLogEntry {
   /// Connect attempts made (1 when the first try worked).
   pub attempts: u32,
   pub duration_ms: u64,
+  /// `native` | `raw` | `gdi`: which of the three device channels carried the
+  /// label. Absent on rows written before v0.11 (the file is append-only).
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub channel: Option<String>,
   #[serde(skip_serializing_if = "Option::is_none")]
   pub detail: Option<String>,
   #[serde(skip_serializing_if = "Option::is_none")]

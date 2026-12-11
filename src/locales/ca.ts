@@ -1075,6 +1075,8 @@ const ca = {
   },
   app: {
     file: 'Fitxer',
+    templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: 'Edita',
     helpMenu: 'Ajuda',
     quitMenu: 'Surt',

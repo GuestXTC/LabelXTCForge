@@ -4,6 +4,7 @@ import type { AddressInfo, Socket } from "node:net";
 import { describe, it, expect, onTestFinished } from "vitest";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
+import { openDb } from "./db.js";
 import { stubPrinter } from "./printerStub.js";
 import { shutdown } from "./shutdown.js";
 
@@ -17,7 +18,7 @@ async function withRunningQuery(play: (socket: Socket) => void) {
     socket.write("partial");
     play(socket);
   });
-  const app = createApp({ token: TOKEN, version: "test", printers: new Map([[printer.id, printer]]) });
+  const app = createApp({ token: TOKEN, version: "test", printers: new Map([[printer.id, printer]]), db: openDb(":memory:") });
   const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 }) as Server;
   onTestFinished(() => void server.closeAllConnections());
   await once(server, "listening");

@@ -1081,6 +1081,8 @@ const hu = {
 
   app: {
     file: 'Fájl',
+    templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: 'Szerkesztés',
     helpMenu: 'Súgó',
     quitMenu: 'Kilépés',

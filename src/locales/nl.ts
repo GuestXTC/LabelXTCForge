@@ -1081,6 +1081,8 @@ const nl = {
 
   app: {
     file: 'Bestand',
+    templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: 'Bewerken',
     helpMenu: 'Help',
     quitMenu: 'Afsluiten',

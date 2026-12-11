@@ -1081,6 +1081,8 @@ const tr = {
 
   app: {
     file: 'Dosya',
+    templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: 'Düzen',
     helpMenu: 'Yardım',
     quitMenu: 'Çıkış',

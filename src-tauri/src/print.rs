@@ -3,6 +3,7 @@ use crate::transport::{
   blocking, check_payload, connect, stream_done, write_all_timeout, ChunkSink, ConnectError,
   QueryStops, StopFlag, StreamDone,
 };
+use serde::Serialize;
 use std::time::{Duration, Instant};
 use tauri::ipc::Channel;
 
@@ -33,6 +34,7 @@ fn audit_tcp(
     result: result.to_string(),
     attempts,
     duration_ms: started.elapsed().as_millis() as u64,
+    channel: Some("native".to_string()),
     detail,
     payload_path: payload,
   });
@@ -212,6 +214,63 @@ pub async fn list_printers() -> Result<Vec<LocalPrinter>, String> {
   .await
 }
 
+/// What the spooler knows about one queue, which is all the channel decision
+/// can honestly use: port kind says how the device is attached, the driver
+/// name feeds the profile table.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalProbe {
+  pub exists: bool,
+  pub queue: String,
+  pub driver: String,
+  pub port: String,
+  /// `usb` | `network` | `wsd` | `legacy` | `local` | `none`
+  pub port_kind: String,
+}
+
+fn port_kind(port: &str) -> &'static str {
+  let upper = port.trim().to_ascii_uppercase();
+  if upper.is_empty() {
+    "none"
+  } else if upper.starts_with("USB") {
+    "usb"
+  } else if upper.starts_with("WSD") {
+    "wsd"
+  } else if upper.starts_with("IP_") || upper.contains('.') {
+    "network"
+  } else if upper.starts_with("COM") || upper.starts_with("LPT") {
+    "legacy"
+  } else {
+    "local"
+  }
+}
+
+#[tauri::command]
+pub async fn probe_local_printer(printer: String) -> Result<LocalProbe, String> {
+  let queue = printer.clone();
+  let found = tauri::async_runtime::spawn_blocking(move || {
+    printers::get_printers().into_iter().find(|p| p.system_name == queue)
+  })
+  .await
+  .map_err(|e| e.to_string())?;
+  Ok(match found {
+    Some(printer) => LocalProbe {
+      exists: true,
+      port_kind: port_kind(&printer.port_name).to_string(),
+      queue: printer.system_name,
+      driver: printer.driver_name,
+      port: printer.port_name,
+    },
+    None => LocalProbe {
+      exists: false,
+      port_kind: "none".to_string(),
+      queue: printer,
+      driver: String::new(),
+      port: String::new(),
+    },
+  })
+}
+
 #[tauri::command]
 pub async fn send_zpl_local(printer: String, zpl: String) -> Result<(), String> {
   check_payload(zpl.len())?;
@@ -250,6 +309,7 @@ pub async fn send_zpl_local(printer: String, zpl: String) -> Result<(), String> 
     result: if res.is_ok() { "sent" } else { "error" }.to_string(),
     attempts: 1,
     duration_ms: started.elapsed().as_millis() as u64,
+    channel: Some("native".to_string()),
     detail: res.as_ref().err().cloned(),
     payload_path: kept,
   });
@@ -302,6 +362,7 @@ pub async fn send_raw_local(printer: String, data_b64: String) -> Result<(), Str
     result: if res.is_ok() { "sent" } else { "error" }.to_string(),
     attempts: 1,
     duration_ms: started.elapsed().as_millis() as u64,
+    channel: Some("raw".to_string()),
     detail: res.as_ref().err().cloned(),
     payload_path: kept,
   });

@@ -1081,6 +1081,8 @@ const el = {
 
   app: {
     file: 'Αρχείο',
+    templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: 'Επεξεργασία',
     helpMenu: 'Βοήθεια',
     quitMenu: 'Έξοδος',

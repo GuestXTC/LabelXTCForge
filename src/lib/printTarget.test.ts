@@ -92,6 +92,8 @@ describe("printTarget", () => {
       browserPrintUid: "bp-1",
       localPrinter: "ZDesigner ZD230",
       serverPrinter: "",
+      localChannel: "auto",
+      profileId: "",
     });
     expect(storage.map.size).toBe(0);
   });

@@ -19,6 +19,8 @@ export type MenuItemId =
   | 'exportBatch'
   | 'openDesign'
   | 'saveDesign'
+  | 'templateLibrary'
+  | 'printJobs'
   | 'importCsv'
   | 'connectData'
   | 'output'
@@ -98,6 +100,8 @@ export function buildMenuModel(t: Translations, f: MenuFlags): MenuModel {
     [
       { id: 'openDesign', label: t.app.openDesign, enabled: live },
       { id: 'saveDesign', label: t.app.saveDesign, enabled: f.documentEmits && live },
+      { id: 'templateLibrary', label: t.app.templateLibrary, enabled: true },
+      { id: 'printJobs', label: t.app.printJobs, enabled: true },
       f.connectDataWizard
         ? { id: 'connectData' as const, label: t.connectData.title, enabled: live }
         : { id: 'importCsv' as const, label: t.app.importCsvData, enabled: live },

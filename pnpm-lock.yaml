@@ -271,6 +271,9 @@ importers:
       '@hono/zod-openapi':
         specifier: ^1.6.3
         version: 1.6.3(hono@4.13.19)(zod@4.6.7)
+      '@zplab/core':
+        specifier: workspace:*
+        version: link:../core
       '@zplab/headless':
         specifier: workspace:*
         version: link:../headless

@@ -1081,6 +1081,8 @@ const hr = {
 
   app: {
     file: 'Datoteka',
+    templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: 'Uređivanje',
     helpMenu: 'Pomoć',
     quitMenu: 'Izlaz',

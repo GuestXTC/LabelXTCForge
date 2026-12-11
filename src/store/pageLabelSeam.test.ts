@@ -9,6 +9,9 @@ const MINTERS = [
   "packages/core/src/types/Group.ts",
   "packages/core/src/lib/zplGenerator.ts",
   "src/store/labelStore.selectors.ts",
+  // The pre-press engine measures a stored design as one page; it calls the
+  // documented designAsPageLabel resolver, not a bare `as PageLabel` cast.
+  "packages/headless/src/preflight.ts",
 ];
 const MINT = /\bdesignAsPageLabel\(|\bas PageLabel\b/;
 

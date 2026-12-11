@@ -1081,6 +1081,8 @@ const cs = {
 
   app: {
     file: 'Soubor',
+    templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: 'Úpravy',
     helpMenu: 'Nápověda',
     quitMenu: 'Ukončit',

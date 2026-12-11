@@ -1081,6 +1081,8 @@ const ar = {
 
   app: {
     file: 'ملف',
+    templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: 'تحرير',
     helpMenu: 'مساعدة',
     quitMenu: 'إنهاء',

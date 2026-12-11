@@ -35,6 +35,11 @@ import { PrintForm } from "./PrintForm";
 import { focusPrintForm, submitsPrintForm } from "./printFormSubmit";
 import { PrintQuantityInput } from "../PrinterSettings/PrintQuantityInput";
 import { LabelPreview } from "./LabelPreview";
+import { PreflightDialog } from "../Preflight/PreflightDialog";
+import { usePreflightGate } from "../../hooks/usePreflightGate";
+import type { PreflightReport } from "../../lib/preflightApi";
+import { serverApiBase } from "../../lib/printReach";
+import type { LocalChannel } from "../../lib/printChannel";
 
 interface Props {
   /** Read at the click, because a mapped dataset regenerates the code for every data row. */
@@ -45,6 +50,8 @@ interface Props {
   onPrintImage: () => Promise<void>;
   /** TSPL 标签机（QR-588/TSC 等）的图像直发：按当前页位图发 SIZE/BITMAP/PRINT。 */
   onPrintTspl?: (printer: string) => Promise<void>;
+  /** T4.6 通道分派：按设备能力表或手动覆盖决定 native/raw/gdi。 */
+  onPrintChannel?: (printer: string, channel: LocalChannel, profileId: string) => Promise<void>;
   onExportPdf: (scope: PdfScope) => void;
   onExportPng: () => void;
   /** 右栏预览取当前画布图像；缺省时右栏显示占位。 */
@@ -67,7 +74,7 @@ function ImpactNotices({ zpl }: { zpl: string }) {
 
 /** The one place the label leaves the app. The first level is where it goes, the second how, and
  *  the dialog proposes both again next time. */
-export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrintTspl, onExportPdf, onExportPng, capturePreview }: Props) {
+export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrintTspl, onPrintChannel, onExportPdf, onExportPng, capturePreview }: Props) {
   const t = useT();
   const loc = t.zebraPrint;
   const choice = useLabelStore((s) => s.outputChoice);
@@ -113,12 +120,44 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrin
   const checking = useLabelStore(selectPrinterReading);
   const renderer = useLabelStore(selectEffectivePreviewProvider);
   const { gate, notice } = useLabelaryConsent();
+  // The gate checks the stored design on the server before the press; a build
+  // with no server skips it, so desktop printing keeps working unchanged.
+  const checkDesign = usePreflightGate();
+  const [preflightReport, setPreflightReport] = useState<PreflightReport | null>(null);
 
-  const printImage = () =>
+  const send = () => {
     gate(() => {
       setRendering(true);
       void onPrintImage().then(onClose, onClose);
     });
+  };
+
+  const printImage = () => {
+    // No server in this build: the press keeps its old synchronous path, so a
+    // desktop install never waits on (or is blocked by) a check it cannot run.
+    if (serverApiBase === undefined) {
+      send();
+      return;
+    }
+    void (async () => {
+      const outcome = await checkDesign();
+      if (outcome.status === "blocked") {
+        setPreflightReport(outcome.report);
+        return;
+      }
+      // ok and failed (server fault) let the press proceed: the gate must never
+      // be the reason a label cannot be printed.
+      send();
+    })();
+  };
+
+  const jumpToIssue = (objectId: string, pageIndex?: number) => {
+    const store = useLabelStore.getState();
+    if (pageIndex !== undefined) store.setCurrentPage(pageIndex);
+    store.selectObject(objectId);
+    setPreflightReport(null);
+    onClose();
+  };
   // The PDF progress dialog takes over from here, and this modal would sit over it.
   const exportPdf = () =>
     gate(() => {
@@ -133,6 +172,9 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrin
 
   return (
     <>
+      {preflightReport && (
+        <PreflightDialog report={preflightReport} onClose={() => setPreflightReport(null)} onJump={jumpToIssue} />
+      )}
       <DialogShell
         portal
         onClose={onClose}
@@ -196,7 +238,7 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrin
               {ways.way === "system" ? (
                 <SystemPrintBody onPrint={printImage} rendering={rendering} locked={checking && needsRawChannel(ways.way, renderer)} query={query} />
               ) : (
-                <ZebraWayPanel zpl={zpl} way={ways.tab} devices={ways.devices} query={query} onPrintImage={printImage} onPrintTspl={onPrintTspl} onStarted={focusPrintForm} />
+                <ZebraWayPanel zpl={zpl} way={ways.tab} devices={ways.devices} query={query} onPrintImage={printImage} onPrintTspl={onPrintTspl} onPrintChannel={onPrintChannel} onStarted={focusPrintForm} />
               )}
             </div>
           </div>

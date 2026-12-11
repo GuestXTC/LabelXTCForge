@@ -1081,6 +1081,8 @@ const ko = {
 
   app: {
     file: '파일',
+    templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: '편집',
     helpMenu: '도움말',
     quitMenu: '끝내기',

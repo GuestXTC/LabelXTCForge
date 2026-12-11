@@ -2,12 +2,14 @@ mod credentials;
 mod dataset;
 mod db;
 mod excel;
+mod gdi;
 mod mcp;
 mod os_open;
 mod package;
 mod preview;
 mod print;
 mod print_log;
+mod profiles;
 mod scope;
 mod system_fonts;
 mod transport;
@@ -38,6 +40,10 @@ pub fn run(_: PgEnvCleared) {
       print::list_printers,
       print::send_zpl_local,
       print::send_raw_local,
+      print::probe_local_printer,
+      gdi::print_gdi_bitmap,
+      profiles::list_profiles,
+      profiles::resolve_printer_profile,
       print_log::print_log_read,
       print_log::print_log_clear,
       print_log::print_log_payload,

@@ -11,6 +11,8 @@ export interface PrintLogEntry {
   result: "sent" | "refused" | "unreachable" | "error" | string;
   attempts: number;
   durationMs: number;
+  /** `native` | `raw` | `gdi`: which device channel carried this send. Absent on rows from before v0.11. */
+  channel?: string;
   detail?: string;
   /** Present when the failed payload was kept under `print-failed/`. */
   payloadPath?: string;
@@ -53,11 +55,12 @@ function stamp(ms: number): string {
 }
 
 export function printLogToCsv(entries: PrintLogEntry[]): string {
-  const head = "时间,通道,目标,字节数,结果,尝试次数,耗时ms,详情,失败件路径";
+  const head = "时间,传输,通道,目标,字节数,结果,尝试次数,耗时ms,详情,失败件路径";
   const rows = entries.map((e) =>
     [
       stamp(e.ts),
       e.transport,
+      e.channel ?? "",
       e.target,
       e.bytes,
       e.result,

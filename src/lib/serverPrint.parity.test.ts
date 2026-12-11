@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../packages/server/src/app";
+import { openDb } from "../../packages/server/src/db";
 import type { Printer } from "../../packages/server/src/printers";
 import { deadPrinter, received, stubPrinter } from "../../packages/server/src/printerStub";
 import { DOCUMENT_DEADLINE_MS } from "./printerDocumentQuery";
@@ -11,7 +12,7 @@ const TOKEN = "test-token";
 
 /** Routes every request of the client into the app. */
 function serve(...printers: Printer[]) {
-  const app = createApp({ token: TOKEN, version: "test", printers: new Map(printers.map((p) => [p.id, p])) });
+  const app = createApp({ token: TOKEN, version: "test", printers: new Map(printers.map((p) => [p.id, p])), db: openDb(":memory:") });
   vi.stubGlobal("fetch", (input: string, init?: RequestInit) => app.request(input, init));
   return app;
 }

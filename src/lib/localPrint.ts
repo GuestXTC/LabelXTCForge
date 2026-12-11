@@ -1,5 +1,6 @@
 import { isDesktopShell } from "./platform";
 import { errorMessage } from "./errorMessage";
+import { bytesToBase64 } from "./localBitmap";
 
 /** Mirrors the Rust LocalPrinter DTO (one OS print queue). */
 export interface LocalPrinter {
@@ -76,6 +77,29 @@ export async function sendRawLocal(systemName: string, bytes: Uint8Array): Promi
   }
   try {
     await invoke("send_raw_local", { printer: systemName, dataB64 });
+    return { kind: "sent" };
+  } catch (e) {
+    return { kind: "error", message: errorMessage(e) };
+  }
+}
+
+/** GDI channel: a 1-bit DIB body the shell blits through the vendor driver. */
+export async function sendGdiLocal(
+  systemName: string,
+  bits: Uint8Array,
+  width: number,
+  height: number,
+  dpi: number,
+): Promise<LocalPrintResult> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  let bitsB64: string;
+  try {
+    bitsB64 = bytesToBase64(bits);
+  } catch (e) {
+    return { kind: "error", message: errorMessage(e) };
+  }
+  try {
+    await invoke("print_gdi_bitmap", { printer: systemName, bitsB64, width, height, dpi });
     return { kind: "sent" };
   } catch (e) {
     return { kind: "error", message: errorMessage(e) };

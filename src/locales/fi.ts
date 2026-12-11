@@ -1081,6 +1081,8 @@ const fi = {
 
   app: {
     file: 'Tiedosto',
+    templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: 'Muokkaa',
     helpMenu: 'Ohje',
     quitMenu: 'Lopeta',
