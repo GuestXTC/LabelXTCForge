@@ -16,7 +16,9 @@ import { currentPageLabel, selectLabelaryEndpoint } from "../store/labelStore.se
 import { buildActiveRow } from "@zplab/core/lib/variableBinding";
 import { renderLabelImageUrl, renderLabelMono } from "../lib/labelImage";
 import { tsplFromMono } from "../lib/tspl";
-import { sendRawLocal } from "../lib/localPrint";
+import { dotsAt, packDibRows, scaleMono } from "../lib/localBitmap";
+import { sendGdiLocal, sendRawLocal, sendZplLocal } from "../lib/localPrint";
+import { pickChannel, resolvePrinterProfile, type LocalChannel } from "../lib/printChannel";
 import { errorMessage } from "../lib/errorMessage";
 import type { LabelCanvasHandle } from "../components/Canvas/LabelCanvas";
 
@@ -106,6 +108,53 @@ export function useZplImportExport(canvasRef: RefObject<LabelCanvasHandle | null
     if (result.kind === "error") throw new Error(result.message);
   };
 
+  // GDI 通道（T4.4）：按目标打印机 dpi 画成 1-bit 位图，行按 4 字节对齐后交给
+  // Windows 驱动。用于只认驱动位图、不认原始指令流的队列（如 Brother QL 系列）。
+  const handlePrintGdi = async (printerSystemName: string, dpi: number) => {
+    const s = useLabelStore.getState();
+    const page = currentPageLabel(s);
+    const label = { ...page, dpmm: dpi / 25.4 };
+    const job = {
+      label,
+      objects: currentObjects(s),
+      variables: printDocumentOf(s).variables,
+      active: buildActiveRow(s.dataset, s.columnMapping, label),
+    };
+    const raster = await renderLabelMono("none", job, {
+      labelary: selectLabelaryEndpoint(s),
+      printTarget: s.printTarget,
+      captureCanvas: async (dots) => (await canvasRef.current?.captureLabelDots(dots)) ?? null,
+    });
+    const dots = dotsAt(dpi, page.widthMm, page.heightMm);
+    const packed = packDibRows(scaleMono(raster, dots.width, dots.height));
+    const result = await sendGdiLocal(printerSystemName, packed, dots.width, dots.height, dpi);
+    if (result.kind === "error") throw new Error(result.message);
+  };
+
+  // T4.6 通道分派：手动选择优先，auto 由设备能力表决定。
+  // native → ZPL 文本走现有路径；raw → TSPL 位图直发或原始字节；gdi → 驱动位图。
+  const handlePrintChannel = async (printerSystemName: string, asked: LocalChannel, profileId: string) => {
+    const resolution = await resolvePrinterProfile(printerSystemName, profileId || undefined);
+    const channel = pickChannel(asked, resolution.channel);
+    if (channel === "gdi") {
+      await handlePrintGdi(printerSystemName, resolution.profile?.dpi?.[0] ?? 203);
+      return;
+    }
+    if (channel === "raw") {
+      const pdl = resolution.profile?.pdl ?? [];
+      if (pdl.includes("tspl")) {
+        await handlePrintTspl(printerSystemName);
+        return;
+      }
+      const label = new TextEncoder().encode(currentZpl());
+      const result = await sendRawLocal(printerSystemName, label);
+      if (result.kind === "error") throw new Error(result.message);
+      return;
+    }
+    const result = await sendZplLocal(printerSystemName, currentZpl());
+    if (result.kind === "error") throw new Error(result.message);
+  };
+
   // The setup script captures `now` at the click, so a live clock stays right.
   const currentZpl = () => {
     const s = useLabelStore.getState();
@@ -129,6 +178,8 @@ export function useZplImportExport(canvasRef: RefObject<LabelCanvasHandle | null
     batchRowCount,
     handlePrint,
     handlePrintTspl,
+    handlePrintGdi,
+    handlePrintChannel,
     handleExportPng,
   };
 }
