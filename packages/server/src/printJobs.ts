@@ -197,6 +197,9 @@ export interface LocalJobRow {
   durationMs: number;
   detail?: string;
   payloadPath?: string;
+  /** `native` | `raw` | `gdi`, written by the shell since v0.11; rows from older
+   *  builds lack it and fall back to the transport. */
+  channel?: string;
 }
 
 /**
@@ -222,7 +225,7 @@ export function importLocalJobs(db: Db, rows: readonly LocalJobRow[]): { importe
       const made = insert.run(
         `local-${row.ts}`,
         row.target,
-        row.transport === "tcp" ? "raw" : "local",
+        row.channel ?? (row.transport === "tcp" ? "raw" : "local"),
         payload,
         status,
         error,

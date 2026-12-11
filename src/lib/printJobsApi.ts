@@ -48,6 +48,8 @@ export interface LocalJobRow {
   durationMs: number;
   detail?: string;
   payloadPath?: string;
+  /** Which device channel carried it; absent on rows from before v0.11. */
+  channel?: string;
 }
 
 export async function listPrintJobs(filter: PrintJobFilter = {}): Promise<ServerResult<PrintJobPage>> {

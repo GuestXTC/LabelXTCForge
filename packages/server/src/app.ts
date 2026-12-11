@@ -276,6 +276,8 @@ const localJobRowSchema = z.object({
   durationMs: z.number().int().nonnegative(),
   detail: z.string().optional(),
   payloadPath: z.string().optional(),
+  // Written by the shell since v0.11; older rows omit it.
+  channel: z.enum(["native", "raw", "gdi"]).optional(),
 });
 
 const printJobRoutes = {
