@@ -117,8 +117,9 @@ jobs:
           EXE="LabelXTCForge_${VERSION}_x64-setup.exe"
           cp "$SRC/LabelXTCForge_${VERSION}_x64-setup.exe" "$STAGE/$EXE"
           cp "$SRC/LabelXTCForge_${VERSION}_x64-setup.exe.sig" "$STAGE/$EXE.sig"
-          # 发布说明取本次提交信息，省得再维护一份 changelog。
-          git log -1 --pretty=%B > "$STAGE/notes.md"
+          # 发布说明优先取 docs/release-notes-v<版本>.md，没写才退回本次提交信息。
+          NOTES="docs/release-notes-v${VERSION}.md"
+          if [ -f "$NOTES" ]; then cp "$NOTES" "$STAGE/notes.md"; else git log -1 --pretty=%B > "$STAGE/notes.md"; fi
           node scripts/make-latest-json.mjs \
             "$VERSION" "$STAGE/$EXE.sig" "$EXE" "$STAGE/notes.md" "$STAGE/latest.json"
           ls -l "$STAGE"
