@@ -25,10 +25,14 @@ import {
   toolErrorSchema,
   validateDraft,
   validateDraftReportSchema,
+  preflightBodyShape,
+  preflightReportSchema,
+  runPreflight,
   validateZpl,
   validateZplReportSchema,
   zplInputShape,
   type DesignFileJson,
+  type PreflightDesignFile,
 } from "@zplab/headless";
 import { requireToken, toolError } from "./auth.js";
 import type { Db } from "./db.js";
@@ -112,6 +116,7 @@ const routes = {
   export: post("exportZpl", "/export", exportZplInputSchema.shape, INSIDE_DESIGN_FILE, exportZplReportSchema, "Generate the ZPL of a design file"),
   import: post("importZpl", "/import", zplBody, "", importZplReportSchema, "Parse raw ZPL into a design file"),
   validateZpl: post("validateZpl", "/validate-zpl", zplBody, "", validateZplReportSchema, "Report raw ZPL without building a design"),
+  preflight: post("preflight", "/preflight", preflightBodyShape, "", preflightReportSchema, "Check a design and its data before printing"),
   schema: createRoute({
     method: "get",
     operationId: "getSchema",
@@ -561,6 +566,20 @@ export function createApp({ token, version, printers, db }: AppOptions) {
     return r.ok ? c.json(r, 200) : c.json(r, 400);
   });
   app.openapi(routes.schema, (c) => c.json(getSchema(), 200));
+
+  // Always 200: a failed check is the answer, not a request error. The desktop
+  // gate reads `ok` and blocks the press on errors while showing warnings.
+  app.openapi(routes.preflight, (c) => {
+    const { designFile, data, printer } = c.req.valid("json");
+    return c.json(
+      runPreflight({
+        designFile: designFile as PreflightDesignFile,
+        ...(data === undefined ? {} : { data }),
+        ...(printer === undefined ? {} : { printer }),
+      }),
+      200,
+    );
+  });
 
   app.openapi(templateRoutes.list, (c) => {
     const { folder, q, status } = c.req.valid("query");

@@ -41,3 +41,17 @@ export {
   type PatchOp,
 } from "./patchOps.js";
 export { reportFor, type BoundReport } from "./report.js";
+export {
+  PREFLIGHT_RULES,
+  preflightBodyShape,
+  preflightIssueSchema,
+  preflightReportSchema,
+  runPreflight,
+  type PreflightDesignFile,
+  type PreflightIssue,
+  type PreflightLevel,
+  type PreflightPrinter,
+  type PreflightReport,
+  type PreflightRequest,
+  type PreflightRule,
+} from "./preflight.js";

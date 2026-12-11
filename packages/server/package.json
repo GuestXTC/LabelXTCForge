@@ -12,6 +12,7 @@
   "dependencies": {
     "@hono/node-server": "^2.1.11",
     "@hono/zod-openapi": "^1.6.3",
+    "@zplab/core": "workspace:*",
     "@zplab/headless": "workspace:*",
     "hono": "^4.13.19",
     "zod": "^4.6.7"
