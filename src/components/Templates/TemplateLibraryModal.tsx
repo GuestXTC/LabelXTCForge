@@ -6,7 +6,8 @@ import { templateStringsFor, type TemplateStrings } from "../../locales/template
 import { failureText, type TemplateFailure, type TemplateResult, type TemplateSummary, type TemplateVersionSummary } from "../../lib/templateApi";
 import * as api from "../../lib/templateApi";
 import { openDocument } from "../../lib/documentTabs";
-import { classifyLabelFile, openLabelFileText } from "../../lib/openLabelFile";
+import { openLabelFileText } from "../../lib/openLabelFile";
+import { designFileFromText } from "../../lib/templateImport";
 import { DESIGN_OPEN_FILTER, pickFileText } from "../../lib/fileDialogs";
 import { DialogShell } from "../ui/DialogShell";
 import { DialogHeader } from "../ui/DialogHeader";
@@ -131,18 +132,12 @@ function Drawer({ t, onClose }: { t: TemplateStrings; onClose: () => void }) {
     setSelected(row.id);
   };
 
-  /** Imports a saved design as a new version without replacing the open canvas. */
+  /** Imports a saved design or raw ZPL as a new version without replacing the open canvas. */
   const importVersion = async (row: TemplateSummary) => {
     const picked = await pickFileText(DESIGN_OPEN_FILTER);
     if (!picked) return;
-    if (classifyLabelFile(picked.text) !== "design") {
-      setNotice(t.importDesignOnly);
-      return;
-    }
-    let designFile: unknown;
-    try {
-      designFile = JSON.parse(picked.text.replace(/^\uFEFF/, ""));
-    } catch {
+    const designFile = designFileFromText(picked.text);
+    if (!designFile) {
       setNotice(t.importDesignOnly);
       return;
     }
