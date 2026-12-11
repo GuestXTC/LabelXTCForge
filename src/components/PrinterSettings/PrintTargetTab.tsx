@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { SgdSetting } from "@zplab/core/lib/sgd";
 import { useReplyRead } from "../../hooks/useReplyRead";
 import { useT } from "../../hooks/useT";
@@ -8,6 +8,8 @@ import { effectiveTransport, offeredTransports, reachableTransports, type PrintT
 import { failureText } from "../../lib/printerStatusText";
 import { wayHint, wayLabel } from "../../lib/printWayText";
 import { saveServerToken } from "../../lib/serverPrint";
+import { listProfiles, resolvePrinterProfile, type LocalChannel, type PrinterProfile, type ProfileResolution } from "../../lib/printChannel";
+import { printChannelStringsFor } from "../../locales/printChannelStrings";
 import { pickerOptions, useBrowserPrintDevices, useLocalPrinters, useServerPrinters, useUsbPrinters, type DeviceListState } from "../../hooks/usePrintDevices";
 import { AdoptSettingsDialog } from "../Output/AdoptSettingsDialog";
 import { buttonCls, inputCls, labelCls, sectionHeadingCls } from "../ui/formStyles";
@@ -65,6 +67,79 @@ function ServerTokenField({ onSaved }: { onSaved: () => void }) {
   );
 }
 
+/** T4.6：Windows 队列的通道与设备型号。自动按驱动名查内置设备表，
+ *  手动选择把认不出的队列钉在 native/raw/gdi 上。 */
+function LocalChannelPicker({ printer }: { printer: string }) {
+  const locale = useLabelStore((s) => s.locale);
+  const loc = printChannelStringsFor(locale);
+  const channel = useLabelStore((s) => s.printTarget.localChannel);
+  const profileId = useLabelStore((s) => s.printTarget.profileId);
+  const setPrintTarget = useLabelStore((s) => s.setPrintTarget);
+  const [profiles, setProfiles] = useState<PrinterProfile[]>([]);
+  const [resolved, setResolved] = useState<ProfileResolution | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void listProfiles().then((list) => {
+      if (alive) setProfiles(list);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!printer) return;
+    let alive = true;
+    void resolvePrinterProfile(printer, profileId || undefined).then(
+      (r) => {
+        if (alive) setResolved(r);
+      },
+      () => {
+        if (alive) setResolved(null);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [printer, profileId]);
+
+  const channelOptions: { value: LocalChannel; label: string }[] = [
+    { value: "auto", label: loc.channelAuto },
+    { value: "native", label: loc.channelNative },
+    { value: "raw", label: loc.channelRaw },
+    { value: "gdi", label: loc.channelGdi },
+  ];
+
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className={sectionHeadingCls}>{loc.title}</h3>
+      <div className="max-w-md">
+        <Select<LocalChannel> value={channel} onChange={(next) => setPrintTarget({ localChannel: next })} groups={[{ options: channelOptions }]} />
+      </div>
+      <span className="text-[10px] text-muted max-w-md">{loc.hint}</span>
+      <div className="max-w-md flex flex-col gap-1">
+        <span className={labelCls}>{loc.profile}</span>
+        <Select<string>
+          value={profileId}
+          onChange={(next) => setPrintTarget({ profileId: next })}
+          groups={[
+            {
+              options: [
+                { value: "", label: loc.profileAuto },
+                ...profiles.map((p) => ({ value: p.id, label: `${p.vendor} ${p.id}`, badge: p.pdl.join("/") })),
+              ],
+            },
+          ]}
+        />
+      </div>
+      <span className="text-[10px] text-muted max-w-md">
+        {resolved?.profile ? `${loc.resolved}: ${resolved.profile.id} · ${resolved.channel}` : loc.noProfile}
+      </span>
+    </section>
+  );
+}
+
 /** The print target: which way sends labels, the device bound per way and the address the preview needs. */
 export function PrintTargetTab() {
   const t = useT();
@@ -115,6 +190,7 @@ export function PrintTargetTab() {
         </>
       )}
       {way === "local" && <DevicePicker list={local} error={local.error} />}
+      {way === "local" && printReach.desktop && <LocalChannelPicker printer={local.selectedId} />}
       {way === "usb" && <DevicePicker list={usb} error={usb.error} />}
       {way === "server" && (
         <>

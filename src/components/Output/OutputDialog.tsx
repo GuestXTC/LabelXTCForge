@@ -39,6 +39,7 @@ import { PreflightDialog } from "../Preflight/PreflightDialog";
 import { usePreflightGate } from "../../hooks/usePreflightGate";
 import type { PreflightReport } from "../../lib/preflightApi";
 import { serverApiBase } from "../../lib/printReach";
+import type { LocalChannel } from "../../lib/printChannel";
 
 interface Props {
   /** Read at the click, because a mapped dataset regenerates the code for every data row. */
@@ -49,6 +50,8 @@ interface Props {
   onPrintImage: () => Promise<void>;
   /** TSPL 标签机（QR-588/TSC 等）的图像直发：按当前页位图发 SIZE/BITMAP/PRINT。 */
   onPrintTspl?: (printer: string) => Promise<void>;
+  /** T4.6 通道分派：按设备能力表或手动覆盖决定 native/raw/gdi。 */
+  onPrintChannel?: (printer: string, channel: LocalChannel, profileId: string) => Promise<void>;
   onExportPdf: (scope: PdfScope) => void;
   onExportPng: () => void;
   /** 右栏预览取当前画布图像；缺省时右栏显示占位。 */
@@ -71,7 +74,7 @@ function ImpactNotices({ zpl }: { zpl: string }) {
 
 /** The one place the label leaves the app. The first level is where it goes, the second how, and
  *  the dialog proposes both again next time. */
-export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrintTspl, onExportPdf, onExportPng, capturePreview }: Props) {
+export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrintTspl, onPrintChannel, onExportPdf, onExportPng, capturePreview }: Props) {
   const t = useT();
   const loc = t.zebraPrint;
   const choice = useLabelStore((s) => s.outputChoice);
@@ -235,7 +238,7 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrin
               {ways.way === "system" ? (
                 <SystemPrintBody onPrint={printImage} rendering={rendering} locked={checking && needsRawChannel(ways.way, renderer)} query={query} />
               ) : (
-                <ZebraWayPanel zpl={zpl} way={ways.tab} devices={ways.devices} query={query} onPrintImage={printImage} onPrintTspl={onPrintTspl} onStarted={focusPrintForm} />
+                <ZebraWayPanel zpl={zpl} way={ways.tab} devices={ways.devices} query={query} onPrintImage={printImage} onPrintTspl={onPrintTspl} onPrintChannel={onPrintChannel} onStarted={focusPrintForm} />
               )}
             </div>
           </div>

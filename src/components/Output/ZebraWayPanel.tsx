@@ -13,6 +13,7 @@ import { QueryHints } from "./QueryHints";
 import type { DocumentQueryFacts } from "../../lib/outputChoice";
 import { useLabelStore, selectEffectivePreviewProvider, selectPrinterReading } from "../../store/labelStore";
 import { printerKind, sendZplLocal } from "../../lib/localPrint";
+import type { LocalChannel } from "../../lib/printChannel";
 import { printerCommandSet } from "../../lib/tspl";
 import { sendZplServer } from "../../lib/serverPrint";
 import { sendZplUsb, setupUsbAccess } from "../../lib/usbPrint";
@@ -75,7 +76,7 @@ function TransportBody({ view, fieldLabel, hints, action, footer }: { view: Tran
   );
 }
 
-export function ZebraWayPanel({ zpl, way, devices, query, onPrintImage, onPrintTspl, onStarted }: { zpl: () => string; way: PrintTransport; devices: PrintDeviceLists; query: DocumentQueryFacts; /** 其它（非 ZPL）打印机走系统打印：渲染成图片后交给 Windows 打印对话框。 */ onPrintImage?: () => void | Promise<void>; /** TSPL 标签机（QR-588/TSC 等）走图像直发，不经过浏览器打印对话框。 */ onPrintTspl?: (printer: string) => Promise<void>; /** 开始发送或查询时通知对话框（把焦点交回打印取值表单）。 */ onStarted?: () => void }) {
+export function ZebraWayPanel({ zpl, way, devices, query, onPrintImage, onPrintTspl, onPrintChannel, onStarted }: { zpl: () => string; way: PrintTransport; devices: PrintDeviceLists; query: DocumentQueryFacts; /** 其它（非 ZPL）打印机走系统打印：渲染成图片后交给 Windows 打印对话框。 */ onPrintImage?: () => void | Promise<void>; /** TSPL 标签机（QR-588/TSC 等）走图像直发，不经过浏览器打印对话框。 */ onPrintTspl?: (printer: string) => Promise<void>; /** T4.6：手动通道或手动 profile 优先于自动判定。 */ onPrintChannel?: (printer: string, channel: LocalChannel, profileId: string) => Promise<void>; /** 开始发送或查询时通知对话框（把焦点交回打印取值表单）。 */ onStarted?: () => void }) {
   const t = useT();
   const printTarget = useLabelStore((s) => s.printTarget);
   const host = printTarget.host;
@@ -156,6 +157,18 @@ export function ZebraWayPanel({ zpl, way, devices, query, onPrintImage, onPrintT
 
   async function handleLocalSend() {
     if (!local.selectedId) return;
+    // T4.6：手动通道或手动 profile 优先——让用户能把一个认不出的队列钉在
+    // native/raw/gdi 上，而不必依赖驱动名匹配。
+    if (onPrintChannel && (printTarget.localChannel !== "auto" || printTarget.profileId)) {
+      setLocalStatus({ type: "sending" });
+      try {
+        await onPrintChannel(local.selectedId, printTarget.localChannel, printTarget.profileId);
+        setLocalStatus({ type: "success", message: t.zebraPrint.success });
+      } catch (e) {
+        setLocalStatus({ type: "error", message: e instanceof Error ? e.message : t.zebraPrint.errorGeneric });
+      }
+      return;
+    }
     const device = local.devices.find((d) => d.system_name === local.selectedId);
     // 非 ZPL 打印机（激光/喷墨/一体机）收不了原始指令流：渲染成图片后交给系统打印。
     if (kindOf(local.selectedId) === "other" && onPrintImage) {

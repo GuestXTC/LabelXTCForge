@@ -378,6 +378,19 @@ export function migrateLegacy(persistedState: unknown, version: number): unknown
     }
   }
 
+  // v21→v22: the Windows queue gained a channel override and a profile pick.
+  if (version < 22) {
+    const pt = s.printTarget;
+    if (pt && typeof pt === 'object') {
+      const patch: Record<string, unknown> = {};
+      if (!('localChannel' in pt)) patch.localChannel = 'auto';
+      if (!('profileId' in pt)) patch.profileId = '';
+      if (Object.keys(patch).length > 0) {
+        s = { ...s, printTarget: { ...(pt as Record<string, unknown>), ...patch } };
+      }
+    }
+  }
+
   // Unconditional rather than version-gated: main-era sessions persist at the current
   // version but carry legacy overlays whose head ^JM or ^DF rode only in the bytes, so
   // a full regen would drop them. Latch both back the way a load does.
@@ -558,7 +571,7 @@ export const useLabelStore = create<LabelState>()(
     {
       name: 'zpl-designer-session',
       // Bumped for every rehydrate repair: persist runs migrate only on a version change.
-      version: 21,
+      version: 22,
       migrate: (persistedState, version) => migrateLegacy(persistedState, version) as LabelState,
       storage: sessionStore,
       partialize: persistPartialize,

@@ -1,4 +1,5 @@
 import type { PreviewProvider } from "../store/slices/uiSlice";
+import type { LocalChannel } from "./printChannel";
 
 export type PrintTransport = "network" | "browserprint" | "local" | "usb" | "server";
 
@@ -24,6 +25,10 @@ export interface PrintTarget {
   browserPrintUid: string;
   localPrinter: string;
   serverPrinter: string;
+  /** How a Windows queue is driven: the profile table decides unless overridden. */
+  localChannel: LocalChannel;
+  /** A device profile id; empty means match the queue against the table. */
+  profileId: string;
 }
 
 /** What the build reaches a printer through: the raw channels of the desktop shell or the ZPLab server. */
@@ -42,6 +47,8 @@ export const DEFAULT_PRINT_TARGET: PrintTarget = {
   browserPrintUid: "",
   localPrinter: "",
   serverPrinter: "",
+  localChannel: "auto",
+  profileId: "",
 };
 
 /** A raw port, or null when it is not a TCP port. */
@@ -109,6 +116,8 @@ export function readLegacyPrintTarget(storage: Pick<Storage, "getItem" | "remove
     browserPrintUid: read(LEGACY_KEYS.browserPrintUid),
     localPrinter: read(LEGACY_KEYS.localPrinter),
     serverPrinter: "",
+    localChannel: "auto",
+    profileId: "",
   };
   for (const key of Object.values(LEGACY_KEYS)) storage.removeItem(key);
   return target;

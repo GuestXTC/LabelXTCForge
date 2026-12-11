@@ -1864,7 +1864,7 @@ describe('migrateLegacy — v20→v21 serverPrinter', () => {
   it('backfills an empty server printer into a v20 print target', () => {
     const persisted = { printTarget: { transport: 'usb', host: '10.0.0.5', port: 9100, usbId: 'usb-1', browserPrintUid: '', localPrinter: '' } };
     const migrated = migrateLegacy(persisted, 20) as { printTarget: Record<string, unknown> };
-    expect(migrated.printTarget).toEqual({ ...persisted.printTarget, serverPrinter: '' });
+    expect(migrated.printTarget).toEqual({ ...persisted.printTarget, serverPrinter: '', localChannel: 'auto', profileId: '' });
   });
 
   it('keeps a server printer a v20 snapshot already carries', () => {

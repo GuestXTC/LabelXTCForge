@@ -213,6 +213,7 @@ export function AppShell() {
     batchRowCount,
     handlePrint,
     handlePrintTspl,
+    handlePrintChannel,
     handleExportPng,
   } = useZplImportExport(canvasRef);
   // The panel may grow until the main row has no height left.
@@ -436,6 +437,7 @@ export function AppShell() {
           onClose={closeOutput}
           onPrintImage={handlePrint}
           onPrintTspl={handlePrintTspl}
+          onPrintChannel={handlePrintChannel}
           capturePreview={async () => (await canvasRef.current?.captureLabel()) ?? null}
           onExportPdf={(scope) => (scope === "batch" ? exportBatchPdf() : exportPdf())}
           onExportPng={handleExportPng}
