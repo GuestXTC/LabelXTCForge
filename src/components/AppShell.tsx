@@ -670,6 +670,10 @@ export function AppShell() {
             onNew={handleNew}
             onOpen={handleOpen}
             onSave={handleSave}
+            onTemplateLibrary={() => setTemplateLibraryOpen(true)}
+            onPrintJobs={() => setPrintJobsOpen(true)}
+            templateLibraryLabel={t.app.templateLibrary}
+            printJobsLabel={t.app.printJobs}
             onImportZpl={openZplImport}
             onExportZpl={handleDownload}
             onImportCsv={openCsvPicker}

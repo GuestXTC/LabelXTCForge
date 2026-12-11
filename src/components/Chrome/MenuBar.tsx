@@ -10,6 +10,10 @@ export interface MenuBarProps {
   onNew: () => void;
   onOpen: () => void;
   onSave: () => void;
+  onTemplateLibrary: () => void;
+  onPrintJobs: () => void;
+  templateLibraryLabel: string;
+  printJobsLabel: string;
   onImportZpl: () => void;
   onExportZpl: () => void;
   onImportCsv: () => void;
@@ -58,6 +62,8 @@ export function MenuBar(p: MenuBarProps) {
         <DropdownItem onClick={p.onNew}>{c.newDesign}</DropdownItem>
         <DropdownItem onClick={p.onOpen}>{c.openDesign}</DropdownItem>
         <DropdownItem onClick={p.onSave}>{c.saveDesign}</DropdownItem>
+        <DropdownItem onClick={p.onTemplateLibrary}>{p.templateLibraryLabel}</DropdownItem>
+        <DropdownItem onClick={p.onPrintJobs}>{p.printJobsLabel}</DropdownItem>
         <DropdownItem onClick={p.onImportZpl}>{c.importZpl}</DropdownItem>
         <DropdownItem onClick={p.onExportZpl}>{c.exportZpl}</DropdownItem>
         <DropdownSeparator />
