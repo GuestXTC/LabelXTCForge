@@ -1077,6 +1077,7 @@ const bn = {
   app: {
     file: 'ফাইল',
     templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: 'সম্পাদনা করুন',
     helpMenu: 'সাহায্য',
     quitMenu: 'প্রস্থান করুন',

@@ -1082,6 +1082,7 @@ const zhHant = {
   app: {
     file: '檔案',
     templateLibrary: '範本庫',
+    printJobs: '列印記錄',
     editMenu: '編輯',
     helpMenu: '說明',
     quitMenu: '結束',

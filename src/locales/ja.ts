@@ -1082,6 +1082,7 @@ const ja = {
   app: {
     file: 'ファイル',
     templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: '編集',
     helpMenu: 'ヘルプ',
     quitMenu: '終了',

@@ -1082,6 +1082,7 @@ const sr = {
   app: {
     file: 'Датотека',
     templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: 'Уређивање',
     helpMenu: 'Помоћ',
     quitMenu: 'Излаз',

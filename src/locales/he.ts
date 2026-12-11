@@ -1082,6 +1082,7 @@ const he = {
   app: {
     file: 'קובץ',
     templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: 'עריכה',
     helpMenu: 'עזרה',
     quitMenu: 'יציאה',

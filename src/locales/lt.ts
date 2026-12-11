@@ -1082,6 +1082,7 @@ const lt = {
   app: {
     file: 'Failas',
     templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: 'Redaguoti',
     helpMenu: 'Žinynas',
     quitMenu: 'Išeiti',

@@ -1077,6 +1077,7 @@ const ru = {
   app: {
     file: 'Файл',
     templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: 'Редактировать',
     helpMenu: 'Помощь',
     quitMenu: 'Выход',

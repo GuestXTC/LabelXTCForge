@@ -1082,6 +1082,7 @@ const ro = {
   app: {
     file: 'Fișier',
     templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: 'Editare',
     helpMenu: 'Ajutor',
     quitMenu: 'Ieșire',

@@ -1077,6 +1077,7 @@ const hi = {
   app: {
     file: 'फ़ाइल',
     templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: 'संपादित करें',
     helpMenu: 'मदद',
     quitMenu: 'बाहर निकलें',

@@ -1082,6 +1082,7 @@ const en = {
   app: {
     file: 'File',
     templateLibrary: 'Template library',
+    printJobs: 'Print log',
     editMenu: 'Edit',
     helpMenu: 'Help',
     quitMenu: 'Exit',
