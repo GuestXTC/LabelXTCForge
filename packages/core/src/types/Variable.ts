@@ -17,9 +17,19 @@ export const variableSchema = z.object({
   defaultValue: z.string(),
   comment: z.string().optional(),
   prompt: z.string().optional(),
+  /** `expr` computes the value from `formula` instead of printing a cell or the
+   *  default. Optional so designs written before formulas existed read as plain
+   *  `value` variables. */
+  kind: z.enum(["value", "expr"]).optional(),
+  /** Formula body without the leading `=`, e.g. `concat(料号, "-", 批次)`. */
+  formula: z.string().optional(),
 });
 
 export type Variable = z.infer<typeof variableSchema>;
+
+/** Whether the variable prints a computed value; absent kind means `value`. */
+export const isExpressionVariable = (v: Pick<Variable, "kind" | "formula">): boolean =>
+  v.kind === "expr" && (v.formula ?? "").trim() !== "";
 
 /** A variable as a print holds it, with its source on a row of separate labels. */
 export type PrintedVariable = Variable & { source?: { variable: Variable; labelIndex: number } };

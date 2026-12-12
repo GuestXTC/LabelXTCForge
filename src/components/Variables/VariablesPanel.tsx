@@ -35,15 +35,20 @@ import {
   activeCellValue,
   buildActiveRow,
   getVariableSource,
+  makeVariableValueOf,
   type VariableSource,
 } from '@zplab/core/lib/variableBinding';
 import { countBindings } from '@zplab/core/lib/variableField';
+import { checkFormula } from '@zplab/core/lib/formula';
 import { PROMPT_MAX_LENGTH } from '@zplab/core/types/Variable';
+import { formulaStrings, type FormulaStrings } from '../../locales/formulaStrings';
 import { VariableSourceBadge } from './VariableSourceBadge';
 
 export function VariablesPanel() {
   const t = useT();
   const tv = t.variables;
+  const locale = useLabelStore((s) => s.locale);
+  const fx = formulaStrings(locale);
   const variables = useLabelStore((s) => s.variables);
   const showZpl = useLabelStore((s) => s.showZplCommands);
   const pages = useLabelStore((s) => s.pages);
@@ -117,6 +122,12 @@ export function VariablesPanel() {
   }
 
   const bindingCounts = countBindings(pages, variables);
+  // Formula results for the row previews: the same resolver the canvas uses, so
+  // a "结果" line never disagrees with what the label shows.
+  const valueOf = makeVariableValueOf(
+    variables,
+    (v) => activeCellValue(v, activeRow) ?? v.defaultValue,
+  );
   const allSlotsTaken =
     nextFreeFnNumber(variables.map((v) => v.fnNumber)) === null;
 
@@ -400,6 +411,10 @@ export function VariablesPanel() {
                   tryUpdate(entry.id, { defaultValue }, '')
                 }
                 onChangePrompt={(prompt) => tryUpdate(entry.id, { prompt }, '')}
+                onChangeKind={(kind) => tryUpdate(entry.id, { kind }, '')}
+                onChangeFormula={(formula) => tryUpdate(entry.id, { formula }, '')}
+                formulaValue={valueOf(entry.name) ?? ''}
+                fx={fx}
                 onRequestDelete={() => setPendingDelete(entry)}
                 onDirtyChange={() =>
                   setRowError((prev) => {
@@ -498,6 +513,12 @@ interface RowProps {
   onChangeDefault: (next: string) => void;
   /** 打印时提示取值的一句话；空串表示打印时不再询问。 */
   onChangePrompt: (next: string) => void;
+  /** `expr` computes the printed value from `formula` instead of cell/default. */
+  onChangeKind: (next: 'value' | 'expr') => void;
+  onChangeFormula: (next: string) => void;
+  /** The formula's value with the active row, for the row's result line. */
+  formulaValue: string;
+  fx: FormulaStrings;
   onRequestDelete: () => void;
   /** Called when any input value diverges from the committed value so
    *  the panel can clear a stale rowError. Without this a duplicate-
@@ -518,6 +539,10 @@ function VariableRow({
   onChangeFnNumber,
   onChangeDefault,
   onChangePrompt,
+  onChangeKind,
+  onChangeFormula,
+  formulaValue,
+  fx,
   onRequestDelete,
   onDirtyChange,
   disabled,
@@ -529,6 +554,9 @@ function VariableRow({
   const [fn, setFn] = useState(String(variable.fnNumber));
   const [def, setDef] = useState(variable.defaultValue);
   const [prompt, setPrompt] = useState(variable.prompt ?? '');
+  const [formula, setFormula] = useState(variable.formula ?? '');
+  const expr = variable.kind === 'expr';
+  const formulaError = expr ? checkFormula(formula) : null;
   const asked = (variable.prompt ?? '') !== '';
   // Render-time adjust (the React derived-state pattern): an external store
   // update to this id (undo, file load, MCP push) must flow back into the
@@ -540,6 +568,7 @@ function VariableRow({
     setFn(String(variable.fnNumber));
     setDef(variable.defaultValue);
     setPrompt(variable.prompt ?? '');
+    setFormula(variable.formula ?? '');
   }
 
   const commitName = () => {
@@ -571,6 +600,11 @@ function VariableRow({
       return;
     }
     onChangePrompt(prompt);
+  };
+
+  const commitFormula = () => {
+    if (formula === (variable.formula ?? '')) return;
+    onChangeFormula(formula.trim());
   };
 
   return (
@@ -612,6 +646,21 @@ function VariableRow({
           </div>
         )}
         <button
+          type="button"
+          onClick={() => onChangeKind(expr ? 'value' : 'expr')}
+          disabled={disabled}
+          aria-pressed={expr}
+          aria-label={fx.toggleAria}
+          title={fx.toggleAria}
+          className={`shrink-0 px-1.5 py-1 rounded font-mono text-[10px] border transition-colors disabled:opacity-30 ${
+            expr
+              ? 'bg-indigo/15 text-indigo border-indigo/40'
+              : 'text-muted border-border hover:text-text hover:border-border-2'
+          }`}
+        >
+          fx
+        </button>
+        <button
           onClick={onRequestDelete}
           disabled={disabled}
           aria-label={tv.removeAriaFmt.replace('{name}', variable.name)}
@@ -620,30 +669,54 @@ function VariableRow({
           <TrashIcon className="w-3.5 h-3.5" />
         </button>
       </div>
-      <input
-        className={inputCls}
-        aria-label={tv.defaultLabel}
-        disabled={disabled}
-        // Empty string (empty cell) is falsy, so it falls back to the generic
-        // label; a whitespace-only cell is a real print value and stays shown.
-        placeholder={boundCellValue || tv.defaultLabel}
-        value={def}
-        onChange={(e: ChangeEvent<HTMLInputElement>) => setDef(e.target.value)}
-        onBlur={commitDef}
-      />
-      <input
-        className={inputCls}
-        aria-label={tv.promptLabel}
-        disabled={disabled}
-        placeholder={tv.promptLabel}
-        maxLength={PROMPT_MAX_LENGTH}
-        value={prompt}
-        onChange={(e: ChangeEvent<HTMLInputElement>) => {
-          setPrompt(e.target.value);
-          onDirtyChange();
-        }}
-        onBlur={commitPrompt}
-      />
+      {expr ? (
+        <div className="flex flex-col gap-1">
+          <input
+            className={`${inputCls} font-mono ${formulaError ? 'border-amber-500/60' : ''}`}
+            aria-label={fx.formulaLabel}
+            disabled={disabled}
+            placeholder={fx.formulaPlaceholder}
+            value={formula}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => {
+              setFormula(e.target.value);
+              onDirtyChange();
+            }}
+            onBlur={commitFormula}
+          />
+          <p className="font-mono text-[9px] text-muted/80 leading-snug">
+            {formulaError
+              ? fx.formulaError.replace('{error}', formulaError)
+              : `${fx.formulaResult.replace('{value}', formulaValue)} · ${fx.formulaHint}`}
+          </p>
+        </div>
+      ) : (
+        <input
+          className={inputCls}
+          aria-label={tv.defaultLabel}
+          disabled={disabled}
+          // Empty string (empty cell) is falsy, so it falls back to the generic
+          // label; a whitespace-only cell is a real print value and stays shown.
+          placeholder={boundCellValue || tv.defaultLabel}
+          value={def}
+          onChange={(e: ChangeEvent<HTMLInputElement>) => setDef(e.target.value)}
+          onBlur={commitDef}
+        />
+      )}
+      {!expr && (
+        <input
+          className={inputCls}
+          aria-label={tv.promptLabel}
+          disabled={disabled}
+          placeholder={tv.promptLabel}
+          maxLength={PROMPT_MAX_LENGTH}
+          value={prompt}
+          onChange={(e: ChangeEvent<HTMLInputElement>) => {
+            setPrompt(e.target.value);
+            onDirtyChange();
+          }}
+          onBlur={commitPrompt}
+        />
+      )}
       <div className="flex justify-between items-center font-mono text-[9px] uppercase tracking-wider text-muted gap-2">
         <span className={bindings === 0 ? 'opacity-60' : undefined}>
           {bindings === 0

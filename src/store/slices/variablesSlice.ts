@@ -127,7 +127,12 @@ export const createVariablesSlice: StateCreator<LabelState, [], [], VariablesSli
       const fnChanged = patched.fnNumber !== undefined && patched.fnNumber !== existing.fnNumber;
       const defChanged =
         patched.defaultValue !== undefined && patched.defaultValue !== existing.defaultValue;
-      if (fnChanged || defChanged) pages = dropPageOverlays(pages);
+      // A formula changes what a single-bind field prints, so cached page
+      // overlays (which bake the field) are stale just like a default edit.
+      const formulaChanged =
+        (patched.kind !== undefined && patched.kind !== existing.kind) ||
+        (patched.formula !== undefined && patched.formula !== existing.formula);
+      if (fnChanged || defChanged || formulaChanged) pages = dropPageOverlays(pages);
       if (pages !== state.pages) next.pages = pages;
       return next;
     }),

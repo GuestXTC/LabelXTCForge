@@ -3,6 +3,7 @@ import { isLoneMarker } from "../types/Variable";
 import { code128EscapeLiterals, code128PlainFd } from "./code128Subset";
 import { channelDatesFrom, hasClockMarkers, resolveClockMarkers, type ChannelDates } from "./fcTemplate";
 import { hasControlMarkers, resolveControlMarkers, stripControlBytes } from "../types/controlKey";
+import { makeVariableValueOf } from "./variableFormula";
 import type { ClockOffset, LabelConfig } from "../types/LabelConfig";
 import type { Variable } from "../types/Variable";
 
@@ -91,9 +92,10 @@ export function resolveContentPreview(
   opts?: { resolveCtrl?: boolean },
 ): string {
   const byName = new Map(variables.map((v) => [v.name, v]));
+  const valueOf = makeVariableValueOf(variables, (v) => v.defaultValue, "preview", clock?.now);
   return resolveMarkerChain(
     content,
-    (name) => byName.get(name)?.defaultValue,
+    (name) => (byName.has(name) ? valueOf(name) : undefined),
     clockDatesThunk(clock),
     (opts?.resolveCtrl ?? true) ? "byte" : "literal",
   );

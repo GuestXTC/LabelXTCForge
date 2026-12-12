@@ -1,6 +1,7 @@
 import type { LabelObject } from "../types/Group";
 import { baseVariableOf, bindingId, labelIndexOf, markerOf, recordsRead, type ColumnMapping, type PrintedVariable, type Variable } from "../types/Variable";
 import { extractTemplateRefs, resolveTemplateMarkers } from "./fnTemplate";
+import { makeVariableValueOf } from "./variableFormula";
 import { printStart, recordsOfPrint, recordsPerPrint, type AcrossLabel } from "./labelsAcross";
 import { channelDatesFrom, hasClockMarkers, resolveClockMarkers } from "./fcTemplate";
 import { clockDatesThunk, resolveMarkerChain, type CtrlParity, type ClockResolveCtx } from "./markerResolve";
@@ -30,6 +31,10 @@ export function resolveVariableValue(
   if (mode === "schema") return markerOf(baseVariableOf(variable).name);
   return (active && boundCell(variable, active)) ?? variable.defaultValue;
 }
+
+/** One marker resolver over every variable of the label, with `expr` variables
+ *  evaluated from their formula; see variableFormula. */
+export { makeVariableValueOf } from "./variableFormula";
 
 /** The cell the variable's label reads, undefined where the variable is bound to no column. */
 function boundCell(variable: Pick<PrintedVariable, "id" | "source">, active: ActiveRow): string | undefined {
@@ -133,15 +138,14 @@ export function resolveForRow(
     next = resolveClockMarkers(next, channelDatesFrom(now, undefined, undefined));
   }
   const byName = new Map(variables.map((v) => [v.name, v]));
-  return resolveTemplateMarkers(next, (name) => {
-    const v = byName.get(name);
-    if (!v) return undefined;
+  const valueOf = makeVariableValueOf(variables, (v) => {
     if (rowIdx >= 0 && dataset) {
       const col = boundColumnIndex(v, dataset, columnMapping);
       if (col >= 0) return dataset.rows[rowIdx]?.[col] ?? "";
     }
     return v.defaultValue;
-  });
+  }, "preview", now);
+  return resolveTemplateMarkers(next, (name) => (byName.has(name) ? valueOf(name) : undefined));
 }
 
 /** The indexes of the records the label at `labelIndex` prints. */
@@ -227,12 +231,15 @@ export function applyBindingToObject<T extends LabelObject>(
   // export can never diverge. Clock/control resolve in preview mode only
   // (export emits ^FC / ^FH itself).
   const byName = new Map(variables.map((v) => [v.name, v]));
+  const valueOf = makeVariableValueOf(
+    variables,
+    (v) => (active && boundCell(v, active)) ?? v.defaultValue,
+    mode,
+    clock?.now,
+  );
   const next = resolveMarkerChain(
     content,
-    (name) => {
-      const v = byName.get(name);
-      return v ? resolveVariableValue(v, active, mode) : undefined;
-    },
+    (name) => (byName.has(name) ? valueOf(name) : undefined),
     mode === "preview" ? clockDatesThunk(clock) : null,
     ctrl,
   );
