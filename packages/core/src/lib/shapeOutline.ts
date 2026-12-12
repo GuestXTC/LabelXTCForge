@@ -263,9 +263,16 @@ export function traceShape(
       bevelRect(c, w, h, Math.min(w, h) * 0.16);
       return;
     case 'ellipse':
-    case 'circle':
+      // Fills the box: resizing it is how an oval is drawn.
       ellipseRing(c, w / 2, h / 2, w / 2, h / 2);
       return;
+    case 'circle': {
+      // True circle inscribed in the box: resizing keeps it round instead of
+      // turning it into the ellipse above.
+      const r = Math.min(w, h) / 2;
+      ellipseRing(c, w / 2, h / 2, r, r);
+      return;
+    }
     case 'triangle':
       polygon(c, [[w / 2, 0], [w, h], [0, h]]);
       return;

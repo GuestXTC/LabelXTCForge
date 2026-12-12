@@ -103,7 +103,13 @@ const SHAPE_SIZES: Partial<Record<ShapeKind, { width: number; height: number }>>
   plus: { width: 130, height: 130 },
 };
 
-const SHAPE_PRESETS: PalettePreset[] = SHAPE_KINDS.map((kind) => ({
+/** Kinds the shape catalogue adds *on top of* the plain primitives. A `rect`
+ *  tile would sit next to 矩形/box and an `ellipse` tile next to 椭圆/ellipse,
+ *  so those two kinds stay selectable in the panel but never duplicate a
+ *  palette entry. */
+const PALETTE_SHAPE_KINDS = SHAPE_KINDS.filter((kind) => kind !== 'rect' && kind !== 'ellipse');
+
+const SHAPE_PRESETS: PalettePreset[] = PALETTE_SHAPE_KINDS.map((kind) => ({
   id: `shape-${kind}`,
   type: 'shape',
   icon: SHAPE_ICONS[kind],
@@ -166,22 +172,16 @@ export function resolveAddable(id: string, t: Translations, locale = 'en'): Adda
 }
 
 /** `baseIds` with each preset spliced in after its base type. One interleave
- *  rule so a base type and its presets always browse together. */
-function withPresetVariants(baseIds: readonly string[]): string[] {
+ *  rule so a base type and its presets always browse together. A palette-hidden
+ *  carrier contributes its presets but not itself. */
+function addableIdsInGroup(group: ObjectGroup): string[] {
   const out: string[] = [];
-  for (const id of baseIds) {
-    out.push(id);
-    for (const p of PALETTE_PRESETS) if (p.type === id) out.push(p.id);
+  for (const [type, def] of Object.entries(ObjectRegistry)) {
+    if (def.group !== group) continue;
+    if (!def.paletteHidden) out.push(type);
+    for (const p of PALETTE_PRESETS) if (p.type === type) out.push(p.id);
   }
   return out;
-}
-
-/** Addable ids for a group: registry types in registry order, presets interleaved. */
-function addableIdsInGroup(group: ObjectGroup): string[] {
-  const types = Object.entries(ObjectRegistry)
-    .filter(([, def]) => def.group === group)
-    .map(([type]) => type);
-  return withPresetVariants(types);
 }
 
 /** Addable entries for a group in {@link addableIdsInGroup} order. */

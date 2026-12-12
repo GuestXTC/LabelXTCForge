@@ -68,6 +68,9 @@ export const shape: ObjectTypeCore<ShapeProps> = {
   // shows the command that actually ships for the common case.
   zplCmd: '^GF',
   group: 'shape',
+  // Every kind has its own palette tile (shapePresets), so the bare type would
+  // only add a second, unexplained rectangle to the group.
+  paletteHidden: true,
   propSpecs: SHAPE_PROP_SPECS,
   defaultProps: {
     kind: 'rect',

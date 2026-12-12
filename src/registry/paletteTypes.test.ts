@@ -24,15 +24,22 @@ describe('paletteTypes', () => {
     expect(ids).toContain('tlc39');
   });
 
-  it('the shape group keeps the plain primitives first and the shape catalogue inside them', () => {
+  it('the shape group holds the primitives plus the shape catalogue, no duplicates', () => {
     const ids = addablesInGroup('shape', en).map((e) => e.id);
-    // box → ellipse → shape → line → image → table, with each type's presets
-    // spliced in behind it. The shape catalogue is 35 kind presets.
-    expect(ids.slice(0, 4)).toEqual(['box', 'box-filled', 'ellipse', 'shape']);
+    // box → ellipse → the shape catalogue → line → image → table. The bare
+    // `shape` type is palette-hidden: it only spawns a rectangle while every
+    // kind has its own tile. `rect`/`ellipse` kinds repeat the box and ellipse
+    // primitives, so those two kinds have no tile either.
+    expect(ids.slice(0, 3)).toEqual(['box', 'box-filled', 'ellipse']);
     expect(ids.slice(-4)).toEqual(['line', 'line-diagonal', 'image', 'table']);
-    const kinds = ids.slice(4, -4);
-    expect(kinds).toHaveLength(35);
+    const kinds = ids.slice(3, -4);
+    expect(kinds).toHaveLength(33);
     expect(kinds.every((id) => id.startsWith('shape-'))).toBe(true);
+    expect(ids).not.toContain('shape');
+    expect(ids).not.toContain('shape-rect');
+    expect(ids).not.toContain('shape-ellipse');
+    // 圆形 survives as `shape-circle` and now traces a true circle.
+    expect(kinds).toContain('shape-circle');
   });
 
   it('the GS1 DataMatrix preset follows datamatrix and seeds gs1:true', () => {

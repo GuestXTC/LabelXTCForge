@@ -24,6 +24,11 @@ export interface ObjectTypeCore<P extends object = object> {
    *  `zplCmd` when absent. */
   zplCmdFor?: (obj: LabelObjectBase & { props: P }) => string;
   group: ObjectGroup;
+  /** Keep the type out of the add palette and "add here" menus while it stays
+   *  registered for opening files and for prop editing. For carriers whose
+   *  every spawn goes through a preset (the generic `shape` type would
+   *  otherwise drop an unexplained rectangle next to the shape catalogue). */
+  paletteHidden?: boolean;
   defaultProps: P;
   /** Per-prop contract: the single source for type, bounds, enum and rescale. */
   propSpecs: PropSpecs<P>;
