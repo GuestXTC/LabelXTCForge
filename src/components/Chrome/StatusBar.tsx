@@ -1,6 +1,7 @@
 import { useLabelStore } from "../../store/labelStore";
 import { useChrome } from "../../hooks/useChrome";
 import { formatTemplate } from "../../lib/formatTemplate";
+import { PrintQueueButton } from "../PrintJobs/PrintQueueButton";
 
 /** 底部状态栏（仿驰腾）：就绪 / 打印机 / 标签尺寸 / 选中数量。 */
 export function StatusBar() {
@@ -26,7 +27,10 @@ export function StatusBar() {
       </span>
       <Divider />
       <span>{formatTemplate(c.statusSelectedFmt, { n: String(selectedIds.length) })}</span>
-      <span className="ml-auto font-mono text-[11px]">{label.dpmm} dpmm</span>
+      <span className="ml-auto flex items-center gap-2">
+        <PrintQueueButton />
+        <span className="font-mono text-[11px]">{label.dpmm} dpmm</span>
+      </span>
     </div>
   );
 }

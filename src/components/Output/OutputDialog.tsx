@@ -51,7 +51,7 @@ interface Props {
   /** TSPL 标签机（QR-588/TSC 等）的图像直发：按当前页位图发 SIZE/BITMAP/PRINT。 */
   onPrintTspl?: (printer: string) => Promise<void>;
   /** T4.6 通道分派：按设备能力表或手动覆盖决定 native/raw/gdi。 */
-  onPrintChannel?: (printer: string, channel: LocalChannel, profileId: string) => Promise<void>;
+  onPrintChannel?: (printer: string, channel: LocalChannel, profileId: string) => Promise<"queued" | "sent">;
   onExportPdf: (scope: PdfScope) => void;
   onExportPng: () => void;
   /** 右栏预览取当前画布图像；缺省时右栏显示占位。 */
@@ -303,3 +303,4 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrin
     </>
   );
 }
+

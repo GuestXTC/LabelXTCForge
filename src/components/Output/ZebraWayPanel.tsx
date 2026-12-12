@@ -12,7 +12,9 @@ import { queryButtonText, queryOffer } from "../../lib/printWayText";
 import { QueryHints } from "./QueryHints";
 import type { DocumentQueryFacts } from "../../lib/outputChoice";
 import { useLabelStore, selectEffectivePreviewProvider, selectPrinterReading } from "../../store/labelStore";
-import { printerKind, sendZplLocal } from "../../lib/localPrint";
+import { printerKind } from "../../lib/localPrint";
+import { printQueue } from "../../lib/printQueue";
+import { printQueueStrings } from "../../locales/printQueueStrings";
 import type { LocalChannel } from "../../lib/printChannel";
 import { printerCommandSet } from "../../lib/tspl";
 import { sendZplServer } from "../../lib/serverPrint";
@@ -76,7 +78,7 @@ function TransportBody({ view, fieldLabel, hints, action, footer }: { view: Tran
   );
 }
 
-export function ZebraWayPanel({ zpl, way, devices, query, onPrintImage, onPrintTspl, onPrintChannel, onStarted }: { zpl: () => string; way: PrintTransport; devices: PrintDeviceLists; query: DocumentQueryFacts; /** 其它（非 ZPL）打印机走系统打印：渲染成图片后交给 Windows 打印对话框。 */ onPrintImage?: () => void | Promise<void>; /** TSPL 标签机（QR-588/TSC 等）走图像直发，不经过浏览器打印对话框。 */ onPrintTspl?: (printer: string) => Promise<void>; /** T4.6：手动通道或手动 profile 优先于自动判定。 */ onPrintChannel?: (printer: string, channel: LocalChannel, profileId: string) => Promise<void>; /** 开始发送或查询时通知对话框（把焦点交回打印取值表单）。 */ onStarted?: () => void }) {
+export function ZebraWayPanel({ zpl, way, devices, query, onPrintImage, onPrintTspl, onPrintChannel, onStarted }: { zpl: () => string; way: PrintTransport; devices: PrintDeviceLists; query: DocumentQueryFacts; /** 其它（非 ZPL）打印机走系统打印：渲染成图片后交给 Windows 打印对话框。 */ onPrintImage?: () => void | Promise<void>; /** TSPL 标签机（QR-588/TSC 等）走图像直发，不经过浏览器打印对话框。 */ onPrintTspl?: (printer: string) => Promise<void>; /** T4.6：手动通道或手动 profile 优先于自动判定。 */ onPrintChannel?: (printer: string, channel: LocalChannel, profileId: string) => Promise<"queued" | "sent">; /** 开始发送或查询时通知对话框（把焦点交回打印取值表单）。 */ onStarted?: () => void }) {
   const t = useT();
   const printTarget = useLabelStore((s) => s.printTarget);
   const host = printTarget.host;
@@ -162,8 +164,11 @@ export function ZebraWayPanel({ zpl, way, devices, query, onPrintImage, onPrintT
     if (onPrintChannel && (printTarget.localChannel !== "auto" || printTarget.profileId)) {
       setLocalStatus({ type: "sending" });
       try {
-        await onPrintChannel(local.selectedId, printTarget.localChannel, printTarget.profileId);
-        setLocalStatus({ type: "success", message: t.zebraPrint.success });
+        const outcome = await onPrintChannel(local.selectedId, printTarget.localChannel, printTarget.profileId);
+        setLocalStatus({
+          type: "success",
+          message: outcome === "queued" ? printQueueStrings(useLabelStore.getState().locale).queuedFmt : t.zebraPrint.success,
+        });
       } catch (e) {
         setLocalStatus({ type: "error", message: e instanceof Error ? e.message : t.zebraPrint.errorGeneric });
       }
@@ -192,13 +197,16 @@ export function ZebraWayPanel({ zpl, way, devices, query, onPrintImage, onPrintT
       }
       return;
     }
-    setLocalStatus({ type: "sending" });
-    const result = await sendZplLocal(local.selectedId, zpl());
-    if (result.kind === "sent") {
-      setLocalStatus({ type: "success", message: t.zebraPrint.success });
-    } else {
-      setLocalStatus({ type: "error", message: result.message || t.zebraPrint.errorGeneric });
-    }
+    // 默认本地发送也走队列：入队即返回，底部「队列」显示发送进度与失败原因；
+    // 后面的编辑不会改变已入队作业的 ZPL 快照。
+    const s = useLabelStore.getState();
+    printQueue.enqueue({
+      title: `${s.label.widthMm}×${s.label.heightMm} mm`,
+      printer: local.selectedId,
+      kind: "zpl",
+      payload: zpl(),
+    });
+    setLocalStatus({ type: "success", message: printQueueStrings(s.locale).queuedFmt });
   }
 
   async function handleUsbSend() {
@@ -442,3 +450,5 @@ export function ZebraWayPanel({ zpl, way, devices, query, onPrintImage, onPrintT
     />
   ) : null;
 }
+
+

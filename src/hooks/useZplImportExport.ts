@@ -17,7 +17,8 @@ import { buildActiveRow } from "@zplab/core/lib/variableBinding";
 import { renderLabelImageUrl, renderLabelMono } from "../lib/labelImage";
 import { tsplFromMono } from "../lib/tspl";
 import { dotsAt, packDibRows, scaleMono } from "../lib/localBitmap";
-import { sendGdiLocal, sendRawLocal, sendZplLocal } from "../lib/localPrint";
+import { sendGdiLocal } from "../lib/localPrint";
+import { printQueue } from "../lib/printQueue";
 import { pickChannel, resolvePrinterProfile, type LocalChannel } from "../lib/printChannel";
 import { errorMessage } from "../lib/errorMessage";
 import type { LabelCanvasHandle } from "../components/Canvas/LabelCanvas";
@@ -104,8 +105,12 @@ export function useZplImportExport(canvasRef: RefObject<LabelCanvasHandle | null
       heightMm: label.heightMm,
       copies: s.label.printQuantity ?? 1,
     });
-    const result = await sendRawLocal(printerSystemName, script);
-    if (result.kind === "error") throw new Error(result.message);
+    printQueue.enqueue({
+      title: `TSPL ${label.widthMm}×${label.heightMm} mm`,
+      printer: printerSystemName,
+      kind: "raw",
+      payload: script,
+    });
   };
 
   // GDI 通道（T4.4）：按目标打印机 dpi 画成 1-bit 位图，行按 4 字节对齐后交给
@@ -133,26 +138,33 @@ export function useZplImportExport(canvasRef: RefObject<LabelCanvasHandle | null
 
   // T4.6 通道分派：手动选择优先，auto 由设备能力表决定。
   // native → ZPL 文本走现有路径；raw → TSPL 位图直发或原始字节；gdi → 驱动位图。
-  const handlePrintChannel = async (printerSystemName: string, asked: LocalChannel, profileId: string) => {
+  const handlePrintChannel = async (printerSystemName: string, asked: LocalChannel, profileId: string): Promise<"queued" | "sent"> => {
     const resolution = await resolvePrinterProfile(printerSystemName, profileId || undefined);
     const channel = pickChannel(asked, resolution.channel);
     if (channel === "gdi") {
       await handlePrintGdi(printerSystemName, resolution.profile?.dpi?.[0] ?? 203);
-      return;
+      return "sent";
     }
+    // ZPL 文本与原始字节都只带一个快照，交给本机队列串行发送：点一下即入队，
+    // 后面的编辑不会改变已排队作业的内容；队列在后台逐个发送，失败不阻塞后续作业。
+    const page = currentPageLabel(useLabelStore.getState());
+    const title = `${page.widthMm}×${page.heightMm} mm`;
     if (channel === "raw") {
       const pdl = resolution.profile?.pdl ?? [];
       if (pdl.includes("tspl")) {
         await handlePrintTspl(printerSystemName);
-        return;
+        return "queued";
       }
-      const label = new TextEncoder().encode(currentZpl());
-      const result = await sendRawLocal(printerSystemName, label);
-      if (result.kind === "error") throw new Error(result.message);
-      return;
+      printQueue.enqueue({
+        title,
+        printer: printerSystemName,
+        kind: "raw",
+        payload: new TextEncoder().encode(currentZpl()),
+      });
+      return "queued";
     }
-    const result = await sendZplLocal(printerSystemName, currentZpl());
-    if (result.kind === "error") throw new Error(result.message);
+    printQueue.enqueue({ title, printer: printerSystemName, kind: "zpl", payload: currentZpl() });
+    return "queued";
   };
 
   // The setup script captures `now` at the click, so a live clock stays right.
