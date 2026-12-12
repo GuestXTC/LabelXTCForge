@@ -3,7 +3,7 @@ import { newId } from '@zplab/core/lib/ids';
 import { useLabelStore } from '../store/labelStore';
 import { dbListTables, dbPasswordCred, dbSetPassword, enqueueCredWrite } from '../lib/db';
 import { deleteCredential } from '../lib/credentialStore';
-import type { DbSslMode, NetworkDbProfile } from '../lib/db';
+import type { DbQuery, DbSslMode, NetworkDbProfile } from '../lib/db';
 
 /** The endpoint form draft: a network profile minus identity. sslMode is
  *  required here (the form always shows a concrete selection). */
@@ -103,14 +103,15 @@ export function useServerDbConnectActions(driver: 'postgres' | 'mysql') {
    *  promise, so the password's fate always follows the load's outcome. */
   const loadTable = (
     table: string,
-    run: (profile: NetworkDbProfile, table: string) => Promise<boolean>,
+    query: DbQuery | undefined,
+    run: (profile: NetworkDbProfile, table: string, query?: DbQuery) => Promise<boolean>,
   ) => {
     if (busy) return;
     setBusy(true);
     // ONE snapshot for fetch and persist: an in-flight field edit must not
     // save a different profile than the one that produced the dataset.
     const snap = profile();
-    inFlight.current = run(snap, table).then((ok) => {
+    inFlight.current = run(snap, table, query).then((ok) => {
       if (ok) {
         // Persist only on success, so the loaded design can reconnect later.
         persisted.current = true;
@@ -123,3 +124,4 @@ export function useServerDbConnectActions(driver: 'postgres' | 'mysql') {
 
   return { fields, editFields, passwordDraft, editPassword, ready, tables, listError, busy, connect, loadTable };
 }
+

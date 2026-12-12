@@ -40,6 +40,10 @@ enum DbError {
   OverBudget,
   #[error("unknown table: {0}")]
   UnknownTable(String),
+  #[error("unknown column: {0}")]
+  UnknownColumn(String),
+  #[error("unknown filter operator: {0}")]
+  BadOperator(String),
   #[error("stored password no longer matches the connection settings; re-enter it")]
   PasswordMismatch,
   #[error("stored credential is malformed; re-enter the password")]
@@ -506,7 +510,84 @@ async fn list_columns(conn: &mut DbConn, table: &str) -> Result<Vec<String>, DbE
   )
 }
 
-async fn fetch_table(conn: &mut DbConn, table: &str) -> Result<Rows, DbError> {
+/// Optional row filter/ordering from the connect wizard. Column names and the
+/// order-by are matched against the live header list before any splice; values
+/// only ever travel as binds.
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DbQuery {
+  pub filters: Vec<DbFilter>,
+  pub order_by: Option<String>,
+  pub descending: bool,
+  pub limit: Option<u32>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DbFilter {
+  pub column: String,
+  /// `eq` | `ne` | `contains`.
+  pub op: String,
+  pub value: String,
+}
+
+/// Case-insensitive match against the fetched headers: the returned spelling is
+/// the one the database reported, so quoting stays exact.
+fn column_of<'a>(headers: &'a [String], asked: &str) -> Result<&'a str, DbError> {
+  headers
+    .iter()
+    .find(|h| h.eq_ignore_ascii_case(asked))
+    .map(String::as_str)
+    .ok_or_else(|| DbError::UnknownColumn(asked.to_string()))
+}
+
+fn like_escape(value: &str) -> String {
+  value
+    .replace('\\', "\\\\")
+    .replace('%', "\\%")
+    .replace('_', "\\_")
+}
+
+/// WHERE parts plus their binds, in placeholder order. Placeholders follow each
+/// driver (`?1` sqlite, `$1` postgres, `?` mysql), mirroring `list_columns`.
+fn where_clause(
+  dialect: Dialect,
+  headers: &[String],
+  filters: &[DbFilter],
+) -> Result<(String, Vec<String>), DbError> {
+  let mut parts: Vec<String> = Vec::new();
+  let mut binds: Vec<String> = Vec::new();
+  for filter in filters {
+    let column = column_of(headers, &filter.column)?;
+    let cell = text_cell(dialect, &quote_ident(dialect, column));
+    let n = binds.len() + 1;
+    let placeholder = match dialect {
+      Dialect::Sqlite => format!("?{n}"),
+      Dialect::Ansi => format!("${n}"),
+      Dialect::MySql => "?".to_string(),
+    };
+    let (expr, bind) = match filter.op.as_str() {
+      "eq" => (format!("{cell} = {placeholder}"), filter.value.clone()),
+      "ne" => (format!("{cell} <> {placeholder}"), filter.value.clone()),
+      "contains" => {
+        let escape = match dialect {
+          Dialect::MySql => "ESCAPE '\\\\'",
+          _ => "ESCAPE '\\'",
+        };
+        (
+          format!("{cell} LIKE {placeholder} {escape}"),
+          format!("%{}%", like_escape(&filter.value)),
+        )
+      }
+      other => return Err(DbError::BadOperator(other.to_string())),
+    };
+    binds.push(bind);
+    parts.push(expr);
+  }
+  Ok((parts.join(" AND "), binds))
+}
+
+async fn fetch_table(conn: &mut DbConn, table: &str, query: Option<&DbQuery>) -> Result<Rows, DbError> {
   // Membership check against the live table list is what makes the
   // identifier splice below safe.
   if !list_tables(conn).await?.iter().any(|t| t == table) {
@@ -525,16 +606,40 @@ async fn fetch_table(conn: &mut DbConn, table: &str) -> Result<Rows, DbError> {
   // SQL row order is undefined without ORDER BY, so preview/reload/batch could
   // see rows flip between fetches. Order by every output column (all text-cast,
   // hence always orderable) for a fully deterministic order and truncation.
-  let order_by = (1..=headers.len())
+  let tiebreak = (1..=headers.len())
     .map(|n| n.to_string())
     .collect::<Vec<_>>()
     .join(", ");
+  let order_by = match query.and_then(|q| q.order_by.as_deref()) {
+    Some(asked) => {
+      let column = column_of(&headers, asked)?;
+      let direction = if query.is_some_and(|q| q.descending) { "DESC" } else { "ASC" };
+      format!(
+        "{} {direction}, {tiebreak}",
+        text_cell(dialect, &quote_ident(dialect, column))
+      )
+    }
+    None => tiebreak,
+  };
+  let (where_sql, binds) = match query {
+    Some(q) if !q.filters.is_empty() => where_clause(dialect, &headers, &q.filters)?,
+    _ => (String::new(), Vec::new()),
+  };
+  let clause = if where_sql.is_empty() {
+    String::new()
+  } else {
+    format!(" WHERE {where_sql}")
+  };
+  let limit = query
+    .and_then(|q| q.limit)
+    .map_or(ROW_CAP, |n| (n.max(1) as usize).min(ROW_CAP));
   let sql = format!(
-    "SELECT {select_list} FROM {} ORDER BY {order_by} LIMIT {}",
+    "SELECT {select_list} FROM {}{clause} ORDER BY {order_by} LIMIT {}",
     quote_ident(dialect, table),
-    ROW_CAP + 1,
+    limit + 1,
   );
-  let mut rows = text_query(conn, &sql, &[], headers.len()).await?;
+  let bind_refs = binds.iter().map(String::as_str).collect::<Vec<_>>();
+  let mut rows = text_query(conn, &sql, &bind_refs, headers.len()).await?;
   let truncated = rows.len() > ROW_CAP;
   rows.truncate(ROW_CAP);
   Ok(Rows {
@@ -568,12 +673,12 @@ pub async fn db_list_tables(app: tauri::AppHandle, spec: DbSpec) -> Result<Vec<S
   run_list_tables(&spec).await.map_err(|e| e.to_string())
 }
 
-async fn run_fetch(spec: &DbSpec, table: &str) -> Result<Rows, DbError> {
+async fn run_fetch(spec: &DbSpec, table: &str, query: Option<DbQuery>) -> Result<Rows, DbError> {
   let mut conn = connect(spec).await?;
   let out = with_timeout(
     QUERY_TIMEOUT,
     DbError::QueryTimeout,
-    fetch_table(&mut conn, table),
+    fetch_table(&mut conn, table, query.as_ref()),
   )
   .await;
   close(conn).await;
@@ -581,9 +686,16 @@ async fn run_fetch(spec: &DbSpec, table: &str) -> Result<Rows, DbError> {
 }
 
 #[tauri::command]
-pub async fn db_fetch(app: tauri::AppHandle, spec: DbSpec, table: String) -> Result<Rows, String> {
+pub async fn db_fetch(
+  app: tauri::AppHandle,
+  spec: DbSpec,
+  table: String,
+  query: Option<DbQuery>,
+) -> Result<Rows, String> {
   check_path_scope(&app, &spec).map_err(|e| e.to_string())?;
-  run_fetch(&spec, &table).await.map_err(|e| e.to_string())
+  run_fetch(&spec, &table, query)
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// Store a network profile's password bound to its endpoint. The webview never
@@ -683,7 +795,7 @@ mod tests {
         .unwrap();
       c.close().await.unwrap();
       let mut conn = connect(&DbSpec::Sqlite { path }).await.unwrap();
-      let got = fetch_table(&mut conn, "r").await.unwrap();
+      let got = fetch_table(&mut conn, "r", None).await.unwrap();
       let cells: Vec<&str> = got.rows.iter().map(|r| r[0].as_str()).collect();
       assert_eq!(cells, ["", "0.3", "1.0e+16", "435.0"]);
     });
@@ -712,7 +824,7 @@ mod tests {
         .unwrap();
       c.close().await.unwrap();
       let mut conn = connect(&DbSpec::Sqlite { path }).await.unwrap();
-      let got = fetch_table(&mut conn, "b").await.unwrap();
+      let got = fetch_table(&mut conn, "b", None).await.unwrap();
       // Both rows survive (the bad cell doesn't sink the fetch); order is by
       // text value, so assert membership rather than position.
       assert_eq!(got.rows.len(), 2);
@@ -733,7 +845,7 @@ mod tests {
   fn fetches_rows_stringified_with_null_as_empty() {
     rt().block_on(async {
       let mut conn = open_seeded("fetch").await;
-      let got = fetch_table(&mut conn, "items").await.unwrap();
+      let got = fetch_table(&mut conn, "items", None).await.unwrap();
       assert_eq!(got.headers, vec!["sku", "qty", "price", "note"]);
       assert_eq!(got.rows[0], vec!["A-1", "3", "1.5", ""]);
       assert_eq!(got.rows[1], vec!["B-2", "0", "2.25", "x"]);
@@ -745,9 +857,9 @@ mod tests {
   fn fetches_through_a_view_and_quoted_identifiers() {
     rt().block_on(async {
       let mut conn = open_seeded("view").await;
-      let view = fetch_table(&mut conn, "cheap").await.unwrap();
+      let view = fetch_table(&mut conn, "cheap", None).await.unwrap();
       assert_eq!(view.rows, vec![vec!["A-1"]]);
-      let odd = fetch_table(&mut conn, "odd \"name\"").await.unwrap();
+      let odd = fetch_table(&mut conn, "odd \"name\"", None).await.unwrap();
       assert_eq!(odd.headers, vec!["c"]);
     });
   }
@@ -756,7 +868,7 @@ mod tests {
   fn rejects_unknown_table_names() {
     rt().block_on(async {
       let mut conn = open_seeded("unknown").await;
-      let err = fetch_table(&mut conn, "items; DROP TABLE items")
+      let err = fetch_table(&mut conn, "items; DROP TABLE items", None)
         .await
         .unwrap_err();
       assert!(err.to_string().contains("unknown table"));
@@ -924,11 +1036,11 @@ mod tests {
         tables.contains(&"cheap".to_string()),
         "cheap view in {tables:?}"
       );
-      let got = fetch_table(&mut conn, "items").await.unwrap();
+      let got = fetch_table(&mut conn, "items", None).await.unwrap();
       assert_eq!(got.headers, vec!["sku", "qty", "price", "note", "made"]);
       assert_eq!(got.rows[0], vec!["A-1", "3", "1.50", "", "2026-01-15"]);
       assert_eq!(got.rows[1], vec!["B-2", "0", "2.25", "x", ""]);
-      let view = fetch_table(&mut conn, "cheap").await.unwrap();
+      let view = fetch_table(&mut conn, "cheap", None).await.unwrap();
       assert_eq!(view.rows, vec![vec!["A-1"]]);
       // Read-only proof: the session must reject writes server-side.
       let write = match &mut conn {
@@ -981,4 +1093,56 @@ mod tests {
       "error must not echo the password: {err}"
     );
   }
+
+  #[test]
+  fn filters_order_and_limits_by_validated_names() {
+    rt().block_on(async {
+      let dir = std::env::temp_dir().join("zplab-db-test-query");
+      let _ = std::fs::remove_dir_all(&dir);
+      std::fs::create_dir_all(&dir).unwrap();
+      let path = seeded_db(&dir).await;
+      let mut conn = connect(&DbSpec::Sqlite { path }).await.unwrap();
+
+      let eq = DbQuery {
+        filters: vec![DbFilter {
+          column: "QTY".into(),
+          op: "eq".into(),
+          value: "0".into(),
+        }],
+        ..DbQuery::default()
+      };
+      let got = fetch_table(&mut conn, "items", Some(&eq)).await.unwrap();
+      assert_eq!(got.rows.len(), 1);
+      assert_eq!(got.rows[0][0], "B-2");
+
+      let contains = DbQuery {
+        filters: vec![DbFilter {
+          column: "sku".into(),
+          op: "contains".into(),
+          value: "A-".into(),
+        }],
+        order_by: Some("sku".into()),
+        descending: true,
+        limit: Some(1),
+      };
+      let got = fetch_table(&mut conn, "items", Some(&contains)).await.unwrap();
+      assert_eq!(got.rows.len(), 1);
+      assert_eq!(got.rows[0][0], "A-1");
+      assert!(!got.truncated);
+
+      let bad = DbQuery {
+        filters: vec![DbFilter {
+          column: "nope".into(),
+          op: "eq".into(),
+          value: "1".into(),
+        }],
+        ..DbQuery::default()
+      };
+      assert!(matches!(
+        fetch_table(&mut conn, "items", Some(&bad)).await,
+        Err(DbError::UnknownColumn(_))
+      ));
+    });
+  }
 }
+

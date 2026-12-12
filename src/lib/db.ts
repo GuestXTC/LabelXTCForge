@@ -32,6 +32,23 @@ export interface NetworkDbProfile extends DbProfileBase {
  *  `dataSourceRef`. */
 export type DbProfile = SqliteProfile | NetworkDbProfile;
 
+/** `eq` = 等于, `ne` = 不等于, `contains` = 包含（LIKE，通配符自动转义）。 */
+export type DbFilterOp = 'eq' | 'ne' | 'contains';
+
+export interface DbFilter {
+  column: string;
+  op: DbFilterOp;
+  value: string;
+}
+
+/** 表的读取条件；列名和排序列由 Rust 端按实际表头校验后才拼进 SQL。 */
+export interface DbQuery {
+  filters?: DbFilter[];
+  orderBy?: string;
+  descending?: boolean;
+  limit?: number;
+}
+
 /** Wire shape of the Rust `DbSpec` enum (serde `tag = "driver"`), built from
  *  a profile. */
 type DbSpec =
@@ -121,9 +138,9 @@ export async function dbListTables(profile: DbProfile): Promise<string[]> {
 }
 
 /** Fetch a table as the store's dataset shape, stamping the db source. */
-export async function dbFetchDataset(profile: DbProfile, table: string): Promise<DatasetInput> {
+export async function dbFetchDataset(profile: DbProfile, table: string, query?: DbQuery): Promise<DatasetInput> {
   const { invoke } = await import('@tauri-apps/api/core');
-  const result = await invoke<DbRows>('db_fetch', { spec: specOf(profile), table });
+  const result = await invoke<DbRows>('db_fetch', { spec: specOf(profile), table, query: query ?? null });
   return {
     headers: result.headers,
     rows: result.rows,

@@ -6,14 +6,16 @@ import { formatTemplate } from '../../lib/formatTemplate';
 import { inputCls } from '../Properties/styles';
 import { Select } from '../ui/Select';
 import { NetworkDbFields } from '../db/NetworkDbFields';
-import type { NetworkDbProfile } from '../../lib/db';
+import type { DbQuery, NetworkDbProfile } from '../../lib/db';
+import { QueryFields } from '../db/QueryFields';
+import { EMPTY_QUERY, queryOf, type QueryDraft } from '../db/queryDraft';
 
 interface Props {
   driver: 'postgres' | 'mysql';
   onBack: () => void;
   /** Runs the actual fetch (the wizard marks a success as its own load);
    *  true once the dataset applied. */
-  onLoad: (profile: NetworkDbProfile, table: string) => Promise<boolean>;
+  onLoad: (profile: NetworkDbProfile, table: string, query?: DbQuery) => Promise<boolean>;
 }
 
 /** Renders the guided network-DB connect: endpoint form, Connect lists tables,
@@ -35,6 +37,7 @@ export function ServerDbStep({ driver, onBack, onLoad }: Props) {
     loadTable,
   } = useServerDbConnectActions(driver);
   const [table, setTable] = useState('');
+  const [draft, setDraft] = useState<QueryDraft>(EMPTY_QUERY);
   // A stale selection (listing changed underneath) falls back to the first entry.
   const chosen = tables !== null && tables.includes(table) ? table : tables?.[0] ?? '';
 
@@ -73,6 +76,7 @@ export function ServerDbStep({ driver, onBack, onLoad }: Props) {
               onChange={setTable}
               groups={[{ options: tables.map((name) => ({ value: name, label: name })) }]}
             />
+            <QueryFields value={draft} onChange={setDraft} />
           </div>
         )}
       </div>
@@ -96,7 +100,7 @@ export function ServerDbStep({ driver, onBack, onLoad }: Props) {
           </button>
         ) : (
           <button
-            onClick={() => chosen !== '' && loadTable(chosen, onLoad)}
+            onClick={() => chosen !== '' && loadTable(chosen, queryOf(draft), onLoad)}
             disabled={chosen === '' || busy}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono bg-accent text-bg hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
           >
@@ -108,3 +112,5 @@ export function ServerDbStep({ driver, onBack, onLoad }: Props) {
     </>
   );
 }
+
+

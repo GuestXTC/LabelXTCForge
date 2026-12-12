@@ -132,7 +132,7 @@ export function ConnectDataWizard() {
         <ServerDbStep
           driver={serverDriver}
           onBack={backFromServer}
-          onLoad={(profile, table) => loadArmed(() => loadFromDb(profile, table))}
+          onLoad={(profile, table, query) => loadArmed(() => loadFromDb(profile, table, query))}
         />
       )}
       {step === 'mapping' && (
@@ -300,3 +300,4 @@ function DoneStep({ onClose }: { onClose: () => void }) {
     </>
   );
 }
+

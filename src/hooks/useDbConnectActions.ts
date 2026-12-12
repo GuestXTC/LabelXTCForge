@@ -3,13 +3,13 @@ import { loadFetchedDataset, currentDataContext } from '../store/datasetActions'
 import { dbFetchDataset, awaitCredWrites } from '../lib/db';
 import { formatTemplate } from '../lib/formatTemplate';
 import { useT } from './useT';
-import type { DbProfile } from '../lib/db';
+import type { DbProfile, DbQuery } from '../lib/db';
 
 /** Fetch-and-load flow shared by the connect modal and the reconnect chip. */
 export function useDbConnectActions() {
   const t = useT();
 
-  const loadFromDb = async (profile: DbProfile, table: string): Promise<boolean> => {
+  const loadFromDb = async (profile: DbProfile, table: string, query?: DbQuery): Promise<boolean> => {
     // Sample BEFORE awaitCredWrites: a document loaded while a password write is
     // pending must supersede this fetch, not be seen as the current context.
     const token = currentDataContext();
@@ -19,7 +19,7 @@ export function useDbConnectActions() {
       await awaitCredWrites();
       // Returns false if a newer dataset op superseded this fetch mid-flight,
       // so the caller (settings tab) doesn't close as if it had loaded.
-      return await loadFetchedDataset(() => dbFetchDataset(profile, table), token);
+      return await loadFetchedDataset(() => dbFetchDataset(profile, table, query), token);
     } catch (e) {
       useLabelStore
         .getState()
@@ -46,3 +46,4 @@ export function useDbConnectActions() {
 
   return { loadFromDb, reconnect };
 }
+
