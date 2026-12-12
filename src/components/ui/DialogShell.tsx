@@ -52,7 +52,7 @@ export function DialogShell(props: Props) {
       // children); focus:outline-none hides the browser ring on
       // that purely programmatic focus.
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0f1116]/45 focus:outline-none"
+      className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center focus:outline-none"
       role={role}
       aria-modal="true"
       aria-labelledby={labelledBy}

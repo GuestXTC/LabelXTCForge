@@ -462,7 +462,7 @@ function TabRailRow({
 }) {
   const wip = !(id in TAB_COMPONENTS);
   const cls = active
-    ? "text-accent border-accent bg-accent-dim font-medium"
+    ? "text-accent border-accent bg-accent/10 font-medium"
     : wip
       ? "text-muted/40 border-transparent cursor-not-allowed"
       : "text-muted border-transparent hover:text-text hover:bg-surface";

@@ -3,7 +3,7 @@ import { useT } from "../../hooks/useT";
 import { useLabelStore } from "../../store/labelStore";
 import { UnitNumberInput } from "../Properties/UnitNumberInput";
 import { Tooltip } from "../ui/Tooltip";
-import { fieldGridCols, fieldGridCell } from "../ui/formStyles";
+import { fieldGridCell } from "../ui/formStyles";
 import { RegionFocus } from "./printerIllustration";
 import { commandTagCls, ZplBoundedIntInput, ZplCheckbox } from "./zplFieldPrimitives";
 import { PrintQuantityInput } from "./PrintQuantityInput";
@@ -12,6 +12,9 @@ import { LABEL_HOME_RANGE, LABEL_SHIFT_RANGE, LABEL_TOP_RANGE } from "@zplab/cor
 const cardCls = "flex flex-col gap-4 rounded-lg border border-border bg-surface-2/40 p-4";
 const headingCls = "flex items-center gap-1.5 text-[13px] font-semibold text-text";
 const hintIconCls = "w-4 h-4 text-muted cursor-help";
+/** Subgrid columns: `gap-x` is set here only, so it can't lose to fieldGridCols' own gap. */
+const offsetGrid = "grid grid-cols-4 gap-x-3 gap-y-1 grid-rows-[auto_auto]";
+const pairGrid = "grid grid-cols-2 gap-x-4 gap-y-1 grid-rows-[auto_auto]";
 
 /** Print-time output settings (offsets, shift, quantities). These are
  *  per-label ZPL (^LH/^LT/^LS/^PQ) and stay in labelConfig; they live here
@@ -35,7 +38,7 @@ export function OutputTab() {
             <InformationCircleIcon className={hintIconCls} />
           </Tooltip>
         </div>
-        <div className={`grid grid-cols-3 gap-x-4 ${fieldGridCols}`}>
+        <div className={offsetGrid}>
           <RegionFocus region="originX" className={fieldGridCell}>
             <UnitNumberInput
               label={t.label.labelHomeX}
@@ -103,8 +106,9 @@ export function OutputTab() {
             </div>
             <span className={commandTagCls}>^PQ</span>
           </div>
-          <div className={`grid grid-cols-2 gap-x-4 ${fieldGridCols}`}>
-            <PrintQuantityInput hideLabel width="w-full" />
+          <PrintQuantityInput hideLabel width="w-40" />
+          <div className="h-px bg-border" />
+          <div className={pairGrid}>
             <ZplBoundedIntInput
               label={t.label.pauseCount}
               command="^PQ"
@@ -124,7 +128,7 @@ export function OutputTab() {
               width="w-full"
             />
           </div>
-          <div className="flex flex-wrap items-start gap-x-8 gap-y-2 rounded-lg bg-surface px-3 py-2.5">
+          <div className="flex flex-wrap items-start gap-x-8 gap-y-3 rounded-lg bg-surface px-3 py-2.5">
             <ZplCheckbox
               text={t.label.programmablePause}
               command="^PP"

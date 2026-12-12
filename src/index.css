@@ -261,6 +261,10 @@ textarea:focus {
 /* 对话框统一抬高一层，浅色底上才立得住。 */
 .shadow-2xl { box-shadow: 0 24px 60px -20px rgba(16, 24, 40, 0.35), 0 8px 20px -12px rgba(16, 24, 40, 0.18); }
 
+/* 对话框遮罩：浅色下是冷灰半透明，深色下要更重，否则白面板和地面糊成一片。 */
+.dialog-backdrop { background: rgba(15, 17, 22, 0.45); }
+:root[data-theme="dark"] .dialog-backdrop { background: rgba(0, 0, 0, 0.62); }
+
 *, *::before, *::after {
   box-sizing: border-box;
 }
