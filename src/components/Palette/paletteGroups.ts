@@ -17,11 +17,12 @@ export const PALETTE_GROUPS = [
  *  own shape (flat browse, canvas add-here, favorites add). */
 export function addableGroupsFor(
   t: Translations,
+  locale = 'en',
 ): { key: ObjectGroup; label: string; entries: AddableEntry[] }[] {
   return PALETTE_GROUPS.map((g) => ({
     key: g.key,
     label: t.palette[g.labelKey],
-    entries: addablesInGroup(g.key, t),
+    entries: addablesInGroup(g.key, t, locale),
   }));
 }
 

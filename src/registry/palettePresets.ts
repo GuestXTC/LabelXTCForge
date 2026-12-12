@@ -1,7 +1,9 @@
 import { ObjectRegistry, getEntry } from '@zplab/core/registry';
+import { SHAPE_KINDS, type ShapeKind } from '@zplab/core/lib/shapeOutline';
 import type { ObjectGroup } from '@zplab/core/types/LabelObject';
 import type { ObjectTypeCore } from '@zplab/core/types/ObjectType';
 import type { Translations } from '../locales';
+import { shapeName } from '../locales/shapeNames';
 
 /** A palette / context-menu entry that spawns an object. `id` is the stable
  *  identity (registry type, or a preset id like `line-diagonal`); `type` is the
@@ -19,16 +21,97 @@ export interface AddableEntry {
 }
 
 /** Extra entries that spawn an existing type in a preset mode (diagonal line,
- *  filled box, text ^FB/^TB). The badge shows the mode-specific command. */
+ *  filled box, one shape kind, text ^FB/^TB). The badge shows the mode-specific
+ *  command. */
 interface PalettePreset {
   id: string;
   type: string;
   icon: string;
   zplCmd: string;
-  label: (t: Translations) => string;
+  label: (t: Translations, locale: string) => string;
   propsOverride: object;
   defaultSize: { width: number; height: number };
 }
+
+/** Palette glyph per shape kind; the panel draws the real outline, this is the
+ *  row thumbnail and only has to read at 22px. */
+const SHAPE_ICONS: Record<ShapeKind, string> = {
+  rect: '▭',
+  roundRect: '▢',
+  bevelRect: '⬡',
+  ellipse: '◯',
+  circle: '○',
+  triangle: '△',
+  rightTriangle: '◿',
+  downTriangle: '▽',
+  diamond: '◇',
+  trapezoid: '⏢',
+  parallelogram: '▱',
+  plus: '✚',
+  moon: '☾',
+  heart: '♡',
+  droplet: '◗',
+  arrowRight: '→',
+  arrowLeft: '←',
+  arrowUp: '↑',
+  arrowDown: '↓',
+  arrowLeftRight: '↔',
+  arrowUpDown: '↕',
+  chevron: '›',
+  arc: '◜',
+  pie: '◔',
+  chord: '◓',
+  pentagon: '⬠',
+  hexagon: '⬡',
+  octagon: '⯃',
+  star4: '✦',
+  star5: '★',
+  star6: '✶',
+  star8: '✷',
+  burst12: '✹',
+  flag: '⚑',
+  wave: '〰',
+};
+
+/** Spawn footprint per kind: wide for arrows and banners, square for stars and
+ *  polygons, so a fresh shape already looks like itself on the canvas. */
+const SHAPE_SIZES: Partial<Record<ShapeKind, { width: number; height: number }>> = {
+  rect: { width: 160, height: 100 },
+  roundRect: { width: 160, height: 100 },
+  bevelRect: { width: 160, height: 100 },
+  ellipse: { width: 150, height: 110 },
+  circle: { width: 140, height: 140 },
+  arrowRight: { width: 160, height: 80 },
+  arrowLeft: { width: 160, height: 80 },
+  arrowUp: { width: 80, height: 160 },
+  arrowDown: { width: 80, height: 160 },
+  arrowLeftRight: { width: 180, height: 80 },
+  arrowUpDown: { width: 80, height: 180 },
+  chevron: { width: 140, height: 110 },
+  arc: { width: 150, height: 150 },
+  pie: { width: 150, height: 150 },
+  chord: { width: 150, height: 90 },
+  star4: { width: 140, height: 140 },
+  star5: { width: 140, height: 140 },
+  star6: { width: 140, height: 140 },
+  star8: { width: 140, height: 140 },
+  burst12: { width: 140, height: 140 },
+  flag: { width: 140, height: 100 },
+  wave: { width: 170, height: 80 },
+  heart: { width: 140, height: 130 },
+  droplet: { width: 110, height: 140 },
+  plus: { width: 130, height: 130 },
+};
+
+const SHAPE_PRESETS: PalettePreset[] = SHAPE_KINDS.map((kind) => ({
+  id: `shape-${kind}`,
+  type: 'shape',
+  icon: SHAPE_ICONS[kind],
+  zplCmd: '^GF',
+  label: (_t, locale) => shapeName(kind, locale),
+  propsOverride: { kind },
+  defaultSize: SHAPE_SIZES[kind] ?? { width: 160, height: 110 },
+}));
 
 const PALETTE_PRESETS: PalettePreset[] = [
   { id: 'line-diagonal', type: 'line', icon: '╱', zplCmd: '^GD',
@@ -49,6 +132,9 @@ const PALETTE_PRESETS: PalettePreset[] = [
   { id: 'code128-gs1', type: 'code128', icon: '|||', zplCmd: '^BC',
     label: (t) => t.types.code128Gs1, propsOverride: { gs1: true },
     defaultSize: { width: 300, height: 120 } },
+  // The whole shape catalogue, one row per kind: the panel entry spawns the
+  // shared `shape` type with that kind pre-selected.
+  ...SHAPE_PRESETS,
 ];
 
 const PRESET_BY_ID = new Map(PALETTE_PRESETS.map((p) => [p.id, p]));
@@ -56,8 +142,8 @@ const PRESET_BY_ID = new Map(PALETTE_PRESETS.map((p) => [p.id, p]));
 /** All preset ids; the test guards each stays reachable in a curated row. */
 export const PALETTE_PRESET_IDS: readonly string[] = PALETTE_PRESETS.map((p) => p.id);
 
-function presetEntry(p: PalettePreset, t: Translations): AddableEntry {
-  return { id: p.id, type: p.type, icon: p.icon, zplCmd: p.zplCmd, label: p.label(t), defaultSize: p.defaultSize, propsOverride: p.propsOverride };
+function presetEntry(p: PalettePreset, t: Translations, locale: string): AddableEntry {
+  return { id: p.id, type: p.type, icon: p.icon, zplCmd: p.zplCmd, label: p.label(t, locale), defaultSize: p.defaultSize, propsOverride: p.propsOverride };
 }
 
 /** Display name for a leaf type: localized override, registry label, raw type. */
@@ -72,10 +158,11 @@ function registryEntry(type: string, t: Translations): AddableEntry | null {
 }
 
 /** Resolve an entry by id (registry type or preset id); null if unknown. Used
- *  by favorites, which store ids. */
-export function resolveAddable(id: string, t: Translations): AddableEntry | null {
+ *  by favorites, which store ids. `locale` only reaches presets whose label is
+ *  per-language (the shape kinds); everything else has one label for all. */
+export function resolveAddable(id: string, t: Translations, locale = 'en'): AddableEntry | null {
   const preset = PRESET_BY_ID.get(id);
-  return preset ? presetEntry(preset, t) : registryEntry(id, t);
+  return preset ? presetEntry(preset, t, locale) : registryEntry(id, t);
 }
 
 /** `baseIds` with each preset spliced in after its base type. One interleave
@@ -98,8 +185,8 @@ function addableIdsInGroup(group: ObjectGroup): string[] {
 }
 
 /** Addable entries for a group in {@link addableIdsInGroup} order. */
-export function addablesInGroup(group: ObjectGroup, t: Translations): AddableEntry[] {
+export function addablesInGroup(group: ObjectGroup, t: Translations, locale = 'en'): AddableEntry[] {
   return addableIdsInGroup(group)
-    .map((id) => resolveAddable(id, t))
+    .map((id) => resolveAddable(id, t, locale))
     .filter((e): e is AddableEntry => e !== null);
 }

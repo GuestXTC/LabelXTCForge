@@ -1433,14 +1433,15 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
     ).map((g) => ({ id: g.key as string, label: g.label, types: g.types }));
     // Add-here mirrors the palette: the curated quick list first, then the
     // registry groups in palette order, presets included. Empty groups drop out.
+    const menuLocale = useLabelStore.getState().loadedLocale;
     const toAddable = (e: AddableEntry) => ({ id: e.id, type: e.type, label: e.label, propsOverride: e.propsOverride });
     const quickTypes = paletteRows
-      .map((r) => resolveAddable(r.entryId, t))
+      .map((r) => resolveAddable(r.entryId, t, menuLocale))
       .filter((e): e is AddableEntry => e !== null)
       .map(toAddable);
     const addableGroups = [
       ...(quickTypes.length ? [{ id: "favorites", label: t.palette.favorites, types: quickTypes }] : []),
-      ...addableGroupsFor(t).map((g) => ({ id: g.key, label: g.label, types: g.entries.map(toAddable) })),
+      ...addableGroupsFor(t, menuLocale).map((g) => ({ id: g.key, label: g.label, types: g.entries.map(toAddable) })),
     ].filter((g) => g.types.length > 0);
     const sections = buildContextMenu({
       onObject,

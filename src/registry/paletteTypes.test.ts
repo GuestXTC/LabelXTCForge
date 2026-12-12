@@ -24,9 +24,15 @@ describe('paletteTypes', () => {
     expect(ids).toContain('tlc39');
   });
 
-  it('the shape group ends with 表格 so the six plain shapes come first', () => {
+  it('the shape group keeps the plain primitives first and the shape catalogue inside them', () => {
     const ids = addablesInGroup('shape', en).map((e) => e.id);
-    expect(ids).toEqual(['box', 'box-filled', 'ellipse', 'line', 'line-diagonal', 'image', 'table']);
+    // box → ellipse → shape → line → image → table, with each type's presets
+    // spliced in behind it. The shape catalogue is 35 kind presets.
+    expect(ids.slice(0, 4)).toEqual(['box', 'box-filled', 'ellipse', 'shape']);
+    expect(ids.slice(-4)).toEqual(['line', 'line-diagonal', 'image', 'table']);
+    const kinds = ids.slice(4, -4);
+    expect(kinds).toHaveLength(35);
+    expect(kinds.every((id) => id.startsWith('shape-'))).toBe(true);
   });
 
   it('the GS1 DataMatrix preset follows datamatrix and seeds gs1:true', () => {

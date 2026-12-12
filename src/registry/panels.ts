@@ -33,6 +33,7 @@ import { planetPanel } from './planet.panel';
 import { postalPanel } from './postal.panel';
 import { boxPanel } from './box.panel';
 import { ellipsePanel } from './ellipse.panel';
+import { shapePanel } from './shape.panel';
 import { linePanel } from './line.panel';
 import { imagePanel } from './image.panel';
 import { tablePanel } from './table.panel';
@@ -71,6 +72,7 @@ const _ObjectPanels = {
   postal: postalPanel,
   box: boxPanel,
   ellipse: ellipsePanel,
+  shape: shapePanel,
   line: linePanel,
   image: imagePanel,
   table: tablePanel,

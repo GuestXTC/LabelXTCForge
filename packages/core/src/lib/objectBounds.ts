@@ -286,7 +286,8 @@ function objectBoxDots(obj: LabelObject, ctx: ObjectBoundsCtx): BoundingBoxDots 
 
   switch (obj.type) {
     case "box":
-    case "ellipse": {
+    case "ellipse":
+    case "shape": {
       const p = obj.props;
       return { x: obj.x, y: obj.y, width: p.width, height: p.height };
     }

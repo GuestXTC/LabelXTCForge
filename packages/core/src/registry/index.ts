@@ -46,6 +46,7 @@ import { code49 } from './code49';
 import { maxicode } from './maxicode';
 import { tlc39 } from './tlc39';
 import { symbol } from './symbol';
+import { shape } from './shape';
 
 // Graphic shape primitives (no `props.rotation`): box/ellipse/line. They
 // quarter-turn via geometry (w/h swap, or a line's angle), unlike image which
@@ -96,6 +97,7 @@ const _ObjectRegistry = {
   // shape
   box,
   ellipse,
+  shape,
   line,
   image,
   table,

@@ -199,8 +199,9 @@ function FavoriteRow({ row, index, editing, onOpenMenu }: {
   onOpenMenu: (e: React.MouseEvent, entry: AddableEntry) => void;
 }) {
   const t = useT();
+  const locale = useLabelStore((s) => s.loadedLocale);
   const removeRow = useLabelStore((s) => s.removePaletteRow);
-  const entry = resolveAddable(row.entryId, t);
+  const entry = resolveAddable(row.entryId, t, locale);
   const { listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: rowDragId(row.id),
     data: { type: entry?.type ?? row.entryId, propsOverride: entry?.propsOverride, entryId: row.entryId } satisfies PaletteDragData,
@@ -264,6 +265,7 @@ function GroupTitle({ label, count }: { label: string; count: number }) {
 
 export function ObjectPalette() {
   const t = useT();
+  const locale = useLabelStore((s) => s.loadedLocale);
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const rows = useLabelStore((s) => s.paletteRows);
@@ -297,7 +299,7 @@ export function ObjectPalette() {
   };
 
   const openAddMenu = (e: React.MouseEvent) => {
-    const groups = addableGroupsFor(t).map((g) => ({
+    const groups = addableGroupsFor(t, locale).map((g) => ({
       id: g.key,
       label: g.label,
       entries: g.entries.map((entry) => ({
@@ -318,7 +320,7 @@ export function ObjectPalette() {
   useDndMonitor({
     onDragStart({ active }) {
       const data = active.data.current as PaletteDragData | undefined;
-      setActiveEntry(data?.entryId ? resolveAddable(data.entryId, t) : null);
+      setActiveEntry(data?.entryId ? resolveAddable(data.entryId, t, locale) : null);
       setOverCanvas(false);
     },
     onDragOver({ over }) {
@@ -338,7 +340,7 @@ export function ObjectPalette() {
 
   // Flat list across every group (registry types + presets); the basis for both
   // flat mode and search.
-  const flatGroups = addableGroupsFor(t)
+  const flatGroups = addableGroupsFor(t, locale)
     .map((g) => ({ ...g, entries: g.entries.filter((e) => !q || e.label.toLowerCase().includes(q)) }))
     .filter((g) => g.entries.length > 0);
   const resultCount = flatGroups.reduce((n, g) => n + g.entries.length, 0);

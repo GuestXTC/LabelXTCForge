@@ -13,6 +13,7 @@ import { rotatedFootprint } from "@zplab/core/lib/objectBounds";
 import { rightAnchorShift } from "./transformPosition";
 import { measureInkWidthPx } from "@zplab/core/lib/labelGeometry/measureTextDots";
 import { boxCornerRadii, outlineInset } from "@zplab/core/lib/shapeGeometry";
+import { paintShape, type ShapePaintCtx } from "@zplab/core/lib/shapeOutline";
 import { RoundedBoxRing } from "./RoundedBoxRing";
 import { reverseShapeStyle } from "./reverseShapeStyle";
 import { useColorScheme, CANVAS_WARNING } from "../../hooks/useColorScheme";
@@ -957,6 +958,50 @@ function KonvaObjectInner({
         />
         {isSelected && (
           <EllipseSelectionOverlay rx={rx} ry={ry} color={colors.selection} />
+        )}
+      </Group>
+    );
+  }
+
+  if (obj.type === "shape") {
+    const p = obj.props;
+    const w = dotsToPx(p.width, scale, dpmm);
+    const h = dotsToPx(p.height, scale, dpmm);
+    const thicknessPx = Math.max(dotsToPx(p.thickness, scale, dpmm), 0.5);
+    // Same ink table the box uses: black normally, a light grey for a white
+    // shape so it stays visible on the (white) label, and a difference blend
+    // when the field is reversed. The printer only ever sees black dots: a
+    // white shape ships as ^FR.
+    const ink = p.reverse ? "#ffffff" : p.color === "W" ? "#cccccc" : "#000000";
+    const { globalCompositeOperation } = reverseShapeStyle(p.reverse, p.color, p.filled);
+    return (
+      <Group
+        id={obj.id}
+        x={x}
+        y={y}
+        draggable={draggable}
+        {...selectionHandlers(onSelect)}
+        onDragMove={handleDragMove}
+        onDragEnd={handleDragEnd}
+      >
+        <Rect width={w} height={h} fill="transparent" />
+        <Shape
+          listening={false}
+          globalCompositeOperation={globalCompositeOperation}
+          sceneFunc={(ctx) => {
+            paintShape(
+              ctx as unknown as ShapePaintCtx,
+              p.kind,
+              w,
+              h,
+              thicknessPx,
+              p.filled,
+              ink,
+            );
+          }}
+        />
+        {isSelected && (
+          <SelectionOverlay width={w} height={h} strokeWidth={1.5} color={colors.selection} />
         )}
       </Group>
     );

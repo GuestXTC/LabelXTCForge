@@ -35,6 +35,7 @@ import type { Code49Props } from './code49';
 import type { MaxicodeProps } from './maxicode';
 import type { Tlc39Props } from './tlc39';
 import type { SymbolProps } from './symbol';
+import type { ShapeProps } from './shape';
 
 /** Single-branch shape for one registry type: the common base plus a
  *  literal `type` discriminator and that type's props. */
@@ -77,6 +78,7 @@ export type LeafObject =
   | Leaf<'code49', Code49Props>
   | Leaf<'maxicode', MaxicodeProps>
   | Leaf<'tlc39', Tlc39Props>
+  | Leaf<'shape', ShapeProps>
   | Leaf<'symbol', SymbolProps>;
 
 /** Every registered leaf-type discriminator. */
