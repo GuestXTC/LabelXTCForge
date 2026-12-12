@@ -2,12 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const reach = vi.hoisted(() => ({ serverApiBase: "/api/v1" as string | undefined }));
 
-vi.mock("./printReach", () => ({
-  get serverApiBase() {
-    return reach.serverApiBase;
-  },
+vi.mock("./serverEndpoint", () => ({
+  currentServerBase: () => reach.serverApiBase,
 }));
-vi.mock("./credentialStore", () => ({ getCredential: async () => "tok" }));
+vi.mock("./credentialStore", () => ({ getCredential: async () => "tok", makeCredentialHydrator: () => () => Promise.resolve() }));
 
 const api = await import("./preflightApi");
 

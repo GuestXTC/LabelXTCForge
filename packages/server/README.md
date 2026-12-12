@@ -17,6 +17,7 @@ $env:ZPLAB_TOKEN = "change-me"; pnpm --filter @zplab/server start
 | `ZPLAB_TOKEN` | required | The bearer token every design and printer route expects |
 | `ZPLAB_HOST` | `127.0.0.1` | Bind address. `0.0.0.0` serves the network |
 | `ZPLAB_PORT` | `8787` | Port |
+| `ZPLAB_CORS_ORIGINS` | desktop origins | Comma-separated browser origins allowed to call the API, or `*`. Empty keeps `http://tauri.localhost`, `https://tauri.localhost` and `tauri://localhost`, which is what the desktop app's webview sends |
 | `ZPLAB_PRINTERS` | none | The printers the server may reach, as a JSON list. See [Printers](#printers) |
 | `ZPLAB_DESIGNER_DIR` | none | A designer build to serve at `/`. See [Designer](#designer) |
 | `ZPLAB_VERSION` | `dev` | Reported by `/health` and the OpenAPI document. The release binaries and the image carry their version and ignore it |
@@ -66,6 +67,8 @@ Whoever holds the token can send any ZPL to every listed printer.
 ## Designer
 
 The image serves the designer at `/`. That designer prints through the server and reads the printer's reply. Choose **ZPL printer (server)** under **File → Settings… → App → Printer** and enter the token there.
+
+A desktop install can point at any server of its own, without a rebuild: **Settings → App → My server** takes the address (`host:port` is enough, `/api/v1` is appended) and the token, offers **Test connection** against `/health`, and keeps the address in the app's settings while the token goes to the OS credential store. The same address drives the **server** print way and the template library.
 
 From a checkout, build the designer for the server and name its directory:
 

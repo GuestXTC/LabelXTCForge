@@ -13,6 +13,7 @@ import type { PrintWay } from '../../lib/printTarget';
 import { defaultPaletteRows } from '../../registry/paletteTypes';
 import { makeCredentialHydrator, setCredential, setLabelaryKeyBound, migrateLabelaryKeyBinding, LABELARY_KEY_CRED } from '../../lib/credentialStore';
 import { isDesktopShell } from '../../lib/platform';
+import { normalizeServerUrl } from '../../lib/serverUrl';
 import { resolveHost } from '../../lib/labelary';
 import { generateMcpToken } from '../../lib/mcpServer';
 import { currentObjects, selectEditorFrozen, selectEffectivePreviewProvider } from '../labelStore.selectors';
@@ -133,6 +134,11 @@ export interface UiSlice {
   /** Runtime Labelary endpoint override (empty = build env / public default).
    *  Persisted; not sensitive, so it lives in the store like other prefs. */
   labelaryHost: string;
+  /** The person's own ZPLab server, as typed and normalized (empty = the build
+   *  default, if it has one). Persisted with the session, so every install can
+   *  point at its own server without a rebuild. Not secret: the bearer token
+   *  stays in the credential store. */
+  serverUrl: string;
   /** Runtime Labelary API key. NOT persisted to the store's localStorage blob
    *  (that is plaintext on disk); it is held only in memory here and durably in
    *  the OS credential store, hydrated once at startup. Empty until loaded. */
@@ -221,6 +227,9 @@ export interface UiSlice {
   setThirdPartyEnabled: (service: 'labelary', enabled: boolean) => void;
   setPreviewProvider: (provider: PreviewProvider) => void;
   setLabelaryHost: (host: string) => void;
+  /** Point this install at a server of its own; empty restores the build
+   *  default. Normalized here so callers may hand over raw input. */
+  setServerUrl: (url: string) => void;
   /** Persist the key to the OS credential store (empty deletes it) and mirror
    *  it in memory. Rejects with the backend's message when the store is
    *  unavailable, so the settings UI can surface the failure. */
@@ -318,6 +327,7 @@ type UiPrefs = Pick<
   | 'keepExportMetadata'
   | 'mcpServerEnabled'
   | 'mcpServerPort'
+  | 'serverUrl'
 >;
 
 /** Default port for the MCP loopback server. High and IANA-unassigned, so it
@@ -341,6 +351,7 @@ function defaultUiPrefs(): UiPrefs {
     keepExportMetadata: false,
     mcpServerEnabled: false,
     mcpServerPort: DEFAULT_MCP_PORT,
+    serverUrl: '',
   };
 }
 
@@ -432,6 +443,7 @@ export const createUiSlice: StateCreator<LabelState, [], [], UiSlice> = (set, ge
     set({ labelaryHost: next });
     if (selectEffectivePreviewProvider(get()) === 'labelary') get().exitPreviewMode();
   },
+  setServerUrl: (url) => set({ serverUrl: normalizeServerUrl(url) }),
   saveLabelaryApiKey: async (key) => {
     const trimmed = key.trim();
     const bumpEpoch = () => set((s) => ({ labelaryKeyEpoch: s.labelaryKeyEpoch + 1 }));

@@ -1,5 +1,5 @@
 import { getCredential } from "./credentialStore";
-import { serverApiBase } from "./printReach";
+import { currentServerBase } from "./serverEndpoint";
 
 /** The token the print routes already use; one server, one bearer. */
 export const SERVER_TOKEN_CRED = "server-token";
@@ -48,10 +48,11 @@ async function failureOf(res: Response): Promise<ServerFailure> {
 
 /** One request against the configured server, with every failure turned into a value. */
 export async function serverRequest<T>(path: string, init: RequestInit = {}): Promise<ServerResult<T>> {
-  if (serverApiBase === undefined) return { kind: "no_server" };
+  const base = currentServerBase();
+  if (base === undefined) return { kind: "no_server" };
   let res: Response;
   try {
-    res = await fetch(`${serverApiBase}${path}`, {
+    res = await fetch(`${base}${path}`, {
       ...init,
       headers: { ...init.headers, ...(await authorization()) },
       signal: AbortSignal.timeout(ANSWER_MS),

@@ -6,7 +6,7 @@ import { deadPrinter, received, stubPrinter } from "../../packages/server/src/pr
 import { DOCUMENT_DEADLINE_MS } from "./printerDocumentQuery";
 import { LAST_FOLD, SEND_FOLD, SERVER_ENDS, listServerPrinters, queryZplServer, saveServerToken, sendZplServer } from "./serverPrint";
 
-vi.mock("./printReach", () => ({ serverApiBase: "/api/v1" }));
+vi.mock("./serverEndpoint", () => ({ currentServerBase: () => "/api/v1" }));
 
 const TOKEN = "test-token";
 

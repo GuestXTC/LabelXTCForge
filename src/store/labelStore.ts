@@ -109,6 +109,7 @@ export {
   selectPrinterObjects,
 } from './labelStore.selectors';
 import { currentObjects, selectEditorFrozen } from './labelStore.selectors';
+import { registerServerUrlSource } from '../lib/serverEndpoint';
 
 export function migrateLegacy(persistedState: unknown, version: number): unknown {
   if (!persistedState || typeof persistedState !== 'object') return persistedState;
@@ -492,6 +493,7 @@ export const persistPartialize = (state: LabelState) => ({
   theme: state.theme,
   labelaryNoticeAcknowledged: state.labelaryNoticeAcknowledged,
   labelaryHost: state.labelaryHost,
+  serverUrl: state.serverUrl,
   previewProvider: state.previewProvider,
   canvasSettings: state.canvasSettings,
   rulerGuides: state.rulerGuides,
@@ -594,6 +596,10 @@ if (sessionStore) {
   // The hydrating set is not an undo step.
   useLabelStore.temporal.getState().clear();
 }
+
+// The request helpers read the person's own server endpoint through this seam,
+// so lib/serverEndpoint stays free of a store import (that would be a cycle).
+registerServerUrlSource(() => useLabelStore.getState().serverUrl);
 
 // First-deselect latch for pristineEmptyIds: one subscription instead of a
 // prune in each of the dozen actions that write selectedIds. Dropping out of

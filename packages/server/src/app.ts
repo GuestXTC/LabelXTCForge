@@ -1,6 +1,7 @@
 import { OpenAPIHono, createRoute, z, type RouteConfig } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { stream } from "hono/streaming";
 import {
@@ -66,7 +67,15 @@ export interface AppOptions {
   version: string;
   printers: Printers;
   db: Db;
+  /** Origins allowed to call the API from a browser. The desktop shell's
+   *  webview origin is `http://tauri.localhost`; a server-served designer is
+   *  same-origin and sends no Origin header, which CORS leaves alone. `*`
+   *  lets any origin in — the bearer token stays the gate either way. */
+  corsOrigins?: string[] | "*";
 }
+
+/** The desktop shell's webview origins, on every platform. */
+export const DEFAULT_CORS_ORIGINS = ["http://tauri.localhost", "https://tauri.localhost", "tauri://localhost"] as const;
 
 /** Same bound as the MCP transport, see packages/mcp-server/src/http.ts. */
 const MAX_BODY_BYTES = 16 * 1024 * 1024;
@@ -516,11 +525,23 @@ const templateRoutes = {
 };
 
 /** The app without a listener, so tests drive it through `app.request()`. */
-export function createApp({ token, version, printers, db }: AppOptions) {
+export function createApp({ token, version, printers, db, corsOrigins = [...DEFAULT_CORS_ORIGINS] }: AppOptions) {
   if (token === "") throw new Error("the bearer token must not be empty");
   const app = new OpenAPIHono({
     defaultHook: (result, c) => (result.success ? undefined : c.json(schemaToolError(result.error, "body"), 400)),
   }).basePath("/api/v1");
+
+  // Before the token gate, so a preflight (which carries no Authorization)
+  // gets its answer instead of a 401.
+  app.use(
+    "*",
+    cors({
+      origin: (origin) => (corsOrigins === "*" ? origin : corsOrigins.includes(origin) ? origin : undefined),
+      allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+      allowHeaders: ["Authorization", "Content-Type"],
+      maxAge: 600,
+    }),
+  );
 
   // Hono and the validator answer in plain text, so every refusal is mapped to the ToolError shape.
   app.onError((err, c) => {

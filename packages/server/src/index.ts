@@ -31,12 +31,18 @@ function main(): void {
   const designer = process.env.ZPLAB_DESIGNER_DIR;
   if (designer && !existsSync(join(designer, "index.html"))) fail("ZPLAB_DESIGNER_DIR must be the directory of a designer build, with its index.html");
 
+  // Browser callers need CORS; the desktop shell's webview is one of them.
+  // Empty keeps the desktop origins, "*" opens it to any origin.
+  const corsEnv = process.env.ZPLAB_CORS_ORIGINS?.trim();
+  const corsOrigins = !corsEnv ? undefined : corsEnv === "*" ? ("*" as const) : corsEnv.split(",").map((o) => o.trim()).filter(Boolean);
+
   const api = createApp({
     token,
     version: process.env.ZPLAB_VERSION || "dev",
     printers: listed.printers,
     // The template library and the print log live in one file; a container mounts it.
     db: openDb(process.env.ZPLAB_DB || "zplab.db"),
+    ...(corsOrigins === undefined ? {} : { corsOrigins }),
   });
   const app = designer ? withDesigner(api, designer) : api;
   // serve() types the result for HTTP/2 too, so the cast to Server is needed for plain HTTP.

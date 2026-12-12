@@ -10,6 +10,7 @@ import { GitHubIcon } from "../ui/GitHubIcon";
 import type { LocaleCode } from "../../locales";
 import { chromeLocaleOptions, isChromeLocale } from "../../locales/chrome";
 import { openExternal, REPO_URL } from "../../lib/openExternal";
+import { ServerSettingsSection } from "./ServerSettingsSection";
 
 function SettingToggle({ checked, onChange, label, hint }: {
   checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string;
@@ -90,6 +91,8 @@ export function AppSettingsTab() {
           </div>
         </div>
       </section>
+
+      <ServerSettingsSection />
 
       <section className="flex flex-col gap-2">
         <h3 className={sectionHeadingCls}>{loc.editorHeading}</h3>

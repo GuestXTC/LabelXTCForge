@@ -1,5 +1,5 @@
 import { getCredential, setCredential } from "./credentialStore";
-import { serverApiBase } from "./printReach";
+import { currentServerBase } from "./serverEndpoint";
 import type { StreamDoneResult } from "./replyStream";
 
 /** Mirrors a printer in the server's list, which carries no address. */
@@ -60,10 +60,11 @@ function authorization(token: string | null): Record<string, string> {
 }
 
 async function call(path: string, signal: AbortSignal, init: RequestInit = {}): Promise<Response | ServerFailure> {
-  if (serverApiBase === undefined) return { kind: "error", message: "This build has no ZPLab server" };
+  const base = currentServerBase();
+  if (base === undefined) return { kind: "error", message: "This build has no ZPLab server" };
   try {
     const token = await getCredential(SERVER_TOKEN_CRED);
-    const res = await fetch(`${serverApiBase}${path}`, { ...init, headers: { ...init.headers, ...authorization(token) }, signal });
+    const res = await fetch(`${base}${path}`, { ...init, headers: { ...init.headers, ...authorization(token) }, signal });
     return res.status === 401 ? { kind: "unauthorized" } : res;
   } catch {
     return { kind: "server_unreachable" };

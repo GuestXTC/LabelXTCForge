@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ANSWER_MS, listServerPrinters, queryZplServer, saveServerToken, sendZplServer } from "./serverPrint";
 
 const build = vi.hoisted(() => ({ serverApiBase: "/api/v1" as string | undefined }));
-vi.mock("./printReach", () => build);
+vi.mock("./serverEndpoint", () => ({ currentServerBase: () => build.serverApiBase }));
 
 const fetchMock = vi.fn<typeof fetch>();
 const answers = (body: unknown, status = 200) => fetchMock.mockImplementationOnce(() => Promise.resolve(new Response(JSON.stringify(body), { status })));

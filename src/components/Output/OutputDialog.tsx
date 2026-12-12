@@ -38,7 +38,7 @@ import { LabelPreview } from "./LabelPreview";
 import { PreflightDialog } from "../Preflight/PreflightDialog";
 import { usePreflightGate } from "../../hooks/usePreflightGate";
 import type { PreflightReport } from "../../lib/preflightApi";
-import { serverApiBase } from "../../lib/printReach";
+import { currentServerBase } from "../../lib/serverEndpoint";
 import type { LocalChannel } from "../../lib/printChannel";
 
 interface Props {
@@ -133,9 +133,9 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrin
   };
 
   const printImage = () => {
-    // No server in this build: the press keeps its old synchronous path, so a
+    // No server on this install: the press keeps its old synchronous path, so a
     // desktop install never waits on (or is blocked by) a check it cannot run.
-    if (serverApiBase === undefined) {
+    if (currentServerBase() === undefined) {
       send();
       return;
     }

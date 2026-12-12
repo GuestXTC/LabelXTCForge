@@ -3,25 +3,34 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const shell = vi.hoisted(() => ({ isDesktopShell: false }));
 vi.mock("./platform", () => shell);
 
-async function build(apiUrl: string | undefined, desktop = false) {
+/** Each case gets fresh modules, so the store that printReach reads and the
+ *  store the test writes are the same instance. */
+async function build(apiUrl: string | undefined, desktop = false, serverUrl = "") {
   vi.resetModules();
   shell.isDesktopShell = desktop;
   if (apiUrl !== undefined) vi.stubEnv("VITE_SERVER_API_URL", apiUrl);
-  return import("./printReach");
+  const store = await import("../store/labelStore");
+  store.useLabelStore.setState({ serverUrl });
+  const { printReach } = await import("./printReach");
+  return { printReach, useLabelStore: store.useLabelStore };
 }
 
 afterEach(() => vi.unstubAllEnvs());
 
 describe("printReach", () => {
-  it("reaches the server only in the build that names its API", async () => {
+  it("names no server when neither the build nor this install names one", async () => {
     expect((await build(undefined)).printReach).toEqual({ desktop: false, server: false });
     expect((await build("  ")).printReach).toEqual({ desktop: false, server: false });
-    const served = await build(" /api/v1/ ");
-    expect(served.serverApiBase).toBe("/api/v1");
-    expect(served.printReach).toEqual({ desktop: false, server: true });
   });
 
-  it("keeps the desktop shell off the server, whatever the build names", async () => {
-    expect((await build("/api/v1", true)).printReach).toEqual({ desktop: true, server: false });
+  it("reaches the server the build names", async () => {
+    expect((await build(" /api/v1/ ")).printReach).toEqual({ desktop: false, server: true });
+  });
+
+  it("lets the desktop shell reach a server of its own", async () => {
+    const offline = await build(undefined, true);
+    expect(offline.printReach.server).toBe(false);
+    offline.useLabelStore.setState({ serverUrl: "http://192.168.1.10:8787/api/v1" });
+    expect(offline.printReach).toEqual({ desktop: true, server: true });
   });
 });

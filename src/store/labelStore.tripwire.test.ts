@@ -24,6 +24,7 @@ const EXPECTED_PERSIST_KEYS = [
   'printerProfile',
   'printTarget',
   'rulerGuides',
+  'serverUrl',
   'showZplCommands',
   'theme',
   'variables',
