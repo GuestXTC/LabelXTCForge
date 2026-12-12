@@ -185,8 +185,111 @@ export function listJobs(db: Db, filter: PrintJobFilter = {}): PrintJobPage {
   return { jobs: rows.map(asJob), total, limit, offset };
 }
 
-/** One line of the desktop shell's `print-audit.jsonl`. */
-export interface LocalJobRow {
+/** Aggregates for the statistics panel; every filter is optional and ANDs. */
+export interface PrintStatsBucket {
+  key: string;
+  total: number;
+  sent: number;
+  failed: number;
+  copies: number;
+}
+
+export interface PrintJobStats {
+  total: number;
+  sent: number;
+  failed: number;
+  copies: number;
+  byDay: PrintStatsBucket[];
+  byPrinter: PrintStatsBucket[];
+  byTemplate: PrintStatsBucket[];
+  byOperator: PrintStatsBucket[];
+  byChannel: PrintStatsBucket[];
+}
+
+interface StatsRow {
+  k: string | null;
+  total: number;
+  sent: number;
+  failed: number;
+  copies: number | null;
+}
+
+const statsWhere = (filter: Pick<PrintJobFilter, "from" | "to" | "printer" | "operator">) => {
+  const where: string[] = [];
+  const params: (string | number)[] = [];
+  if (filter.from) {
+    where.push("created_at >= ?");
+    params.push(filter.from);
+  }
+  if (filter.to) {
+    where.push("created_at <= ?");
+    params.push(filter.to);
+  }
+  if (filter.printer) {
+    where.push("printer_id = ?");
+    params.push(filter.printer);
+  }
+  if (filter.operator) {
+    where.push("operator = ?");
+    params.push(filter.operator);
+  }
+  return { clause: where.length > 0 ? ` WHERE ${where.join(" AND ")}` : "", params };
+};
+
+/**
+ * Counts and copies grouped five ways in one pass each. Day buckets run oldest
+ * first so the table reads like a trend; the other groups run largest first.
+ */
+export function printJobStats(
+  db: Db,
+  filter: Pick<PrintJobFilter, "from" | "to" | "printer" | "operator"> = {},
+): PrintJobStats {
+  const { clause, params } = statsWhere(filter);
+  const totals = db
+    .prepare(
+      `SELECT count(*) AS total,
+              sum(CASE WHEN status = 'sent' THEN 1 ELSE 0 END) AS sent,
+              sum(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed,
+              sum(copies) AS copies
+         FROM print_jobs${clause}`,
+    )
+    .get(...params) as { total: number; sent: number | null; failed: number | null; copies: number | null };
+
+  const buckets = (expr: string, order: "ASC" | "DESC"): PrintStatsBucket[] => {
+    const rows = db
+      .prepare(
+        `SELECT ${expr} AS k, count(*) AS total,
+                sum(CASE WHEN status = 'sent' THEN 1 ELSE 0 END) AS sent,
+                sum(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed,
+                sum(copies) AS copies
+           FROM print_jobs${clause}
+          GROUP BY k
+          ORDER BY ${order === "ASC" ? "k ASC" : "total DESC, k ASC"}`,
+      )
+      .all(...params) as unknown as StatsRow[];
+    return rows.map((r) => ({
+      key: r.k ?? "—",
+      total: r.total,
+      sent: r.sent ?? 0,
+      failed: r.failed ?? 0,
+      copies: r.copies ?? 0,
+    }));
+  };
+
+  return {
+    total: totals.total,
+    sent: totals.sent ?? 0,
+    failed: totals.failed ?? 0,
+    copies: totals.copies ?? 0,
+    byDay: buckets("substr(created_at, 1, 10)", "ASC"),
+    byPrinter: buckets("printer_id", "DESC"),
+    byTemplate: buckets("coalesce(template_id, '—')", "DESC"),
+    byOperator: buckets("coalesce(nullif(operator, ''), '—')", "DESC"),
+    byChannel: buckets("channel", "DESC"),
+  };
+}
+
+/** One line of the desktop shell's `print-audit.jsonl`. */export interface LocalJobRow {
   /** Unix milliseconds. */
   ts: number;
   transport: string;

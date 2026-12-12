@@ -44,6 +44,7 @@ import {
   getJob,
   importLocalJobs,
   listJobs,
+  printJobStats,
   startJob,
   type LocalJobRow,
   type PrintStatus,
@@ -264,6 +265,26 @@ const printJobPageSchema = z.object({
   offset: z.number().int(),
 });
 
+const printStatsBucketSchema = z.object({
+  key: z.string(),
+  total: z.number().int(),
+  sent: z.number().int(),
+  failed: z.number().int(),
+  copies: z.number().int(),
+});
+
+const printJobStatsSchema = z.object({
+  total: z.number().int(),
+  sent: z.number().int(),
+  failed: z.number().int(),
+  copies: z.number().int(),
+  byDay: z.array(printStatsBucketSchema),
+  byPrinter: z.array(printStatsBucketSchema),
+  byTemplate: z.array(printStatsBucketSchema),
+  byOperator: z.array(printStatsBucketSchema),
+  byChannel: z.array(printStatsBucketSchema),
+});
+
 const printJobsQuery = z.object({
   from: z.string().optional(),
   to: z.string().optional(),
@@ -290,6 +311,22 @@ const localJobRowSchema = z.object({
 });
 
 const printJobRoutes = {
+  stats: createRoute({
+    method: "get",
+    operationId: "printJobStats",
+    path: "/print-jobs/stats",
+    summary: "Counts and copies grouped by day, printer, template, operator and channel",
+    security: [{ bearerAuth: [] }],
+    request: {
+      query: z.object({
+        from: z.string().optional(),
+        to: z.string().optional(),
+        printer: z.string().optional(),
+        operator: z.string().optional(),
+      }),
+    },
+    responses: { 200: json(printJobStatsSchema, "Totals plus five groupings"), ...refusals },
+  }),
   list: createRoute({
     method: "get",
     operationId: "listPrintJobs",
@@ -650,6 +687,18 @@ export function createApp({ token, version, printers, db, corsOrigins = [...DEFA
     return c.json(result, 200);
   });
 
+  app.openapi(printJobRoutes.stats, (c) => {
+    const { from, to, printer, operator } = c.req.valid("query");
+    return c.json(
+      printJobStats(db, {
+        ...(from ? { from } : {}),
+        ...(to ? { to } : {}),
+        ...(printer ? { printer } : {}),
+        ...(operator ? { operator } : {}),
+      }),
+      200,
+    );
+  });
   app.openapi(printJobRoutes.list, (c) => {
     const { from, to, printer, status, operator, limit, offset } = c.req.valid("query");
     return c.json(

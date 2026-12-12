@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openDb } from "./db.js";
-import { finishJob, getJob, importLocalJobs, listJobs, startJob } from "./printJobs.js";
+import { finishJob, getJob, importLocalJobs, listJobs, printJobStats, startJob } from "./printJobs.js";
 
 const fresh = () => openDb(":memory:");
 
@@ -91,4 +91,37 @@ describe("print jobs", () => {
     expect(failed?.error).toBe("spooler refused");
     expect(page.jobs.find((j) => j.status === "sent")?.channel).toBe("raw");
   });
+
+  it("aggregates totals and five groupings for the statistics view", () => {
+    const db = fresh();
+    startJob(db, { ...base, printerId: "p1", channel: "native", status: "sent", copies: 3, operator: "alice", templateId: "t1" });
+    startJob(db, { ...base, printerId: "p1", channel: "raw", status: "failed", copies: 1, operator: "alice", error: "jam" });
+    startJob(db, { ...base, printerId: "p2", channel: "gdi", status: "sent", copies: 2, operator: "bob" });
+
+    const stats = printJobStats(db);
+    expect(stats.total).toBe(3);
+    expect(stats.sent).toBe(2);
+    expect(stats.failed).toBe(1);
+    expect(stats.copies).toBe(6);
+    expect(stats.byDay).toHaveLength(1);
+    expect(stats.byDay[0]?.total).toBe(3);
+    expect(stats.byPrinter[0]).toMatchObject({ key: "p1", total: 2, sent: 1, failed: 1, copies: 4 });
+    expect(stats.byPrinter.find((b) => b.key === "p2")?.copies).toBe(2);
+    expect(stats.byTemplate).toEqual([
+      { key: "—", total: 2, sent: 1, failed: 1, copies: 3 },
+      { key: "t1", total: 1, sent: 1, failed: 0, copies: 3 },
+    ]);
+    expect(stats.byOperator.find((b) => b.key === "alice")?.failed).toBe(1);
+    expect(stats.byChannel.map((b) => b.key).sort()).toEqual(["gdi", "native", "raw"]);
+  });
+
+  it("returns zeroed totals on an empty log and honours filters", () => {
+    const db = fresh();
+    expect(printJobStats(db)).toMatchObject({ total: 0, sent: 0, failed: 0, copies: 0, byDay: [] });
+    startJob(db, { ...base, printerId: "p1", status: "sent" });
+    startJob(db, { ...base, printerId: "p2", status: "sent" });
+    expect(printJobStats(db, { printer: "p1" }).total).toBe(1);
+    expect(printJobStats(db, { from: "2999-01-01T00:00:00.000Z" }).total).toBe(0);
+  });
 });
+

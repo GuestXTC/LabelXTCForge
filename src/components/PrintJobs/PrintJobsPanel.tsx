@@ -9,6 +9,8 @@ import { exportPrintRows } from "./exportRows";
 import { readPrintLog } from "../../lib/printAudit";
 import { DialogShell } from "../ui/DialogShell";
 import { DialogHeader } from "../ui/DialogHeader";
+import { StatsView } from "./StatsView";
+import { printStatsStrings } from "../../locales/printStatsStrings";
 
 /** The print-log drawer; renders nothing while closed, so its state resets each open. */
 export function PrintJobsPanel() {
@@ -17,7 +19,7 @@ export function PrintJobsPanel() {
   const locale = useLabelStore((s) => s.locale);
   const t = useMemo(() => printJobsStringsFor(locale), [locale]);
   if (!open) return null;
-  return <Drawer t={t} onClose={() => setOpen(false)} />;
+  return <Drawer t={t} s={printStatsStrings(locale)} onClose={() => setOpen(false)} />;
 }
 
 const statusClass = (status: string): string =>
@@ -34,7 +36,7 @@ const stamp = (iso: string): string => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 };
 
-function Drawer({ t, onClose }: { t: PrintJobsStrings; onClose: () => void }) {
+function Drawer({ t, s, onClose }: { t: PrintJobsStrings; s: ReturnType<typeof printStatsStrings>; onClose: () => void }) {
   const titleId = useId();
   const subtitleId = useId();
   const [rows, setRows] = useState<Row[]>([]);
@@ -46,6 +48,7 @@ function Drawer({ t, onClose }: { t: PrintJobsStrings; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [reloadAt, setReloadAt] = useState(0);
+  const [statsMode, setStatsMode] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -271,6 +274,13 @@ function Drawer({ t, onClose }: { t: PrintJobsStrings; onClose: () => void }) {
         </button>
         <button
           type="button"
+          onClick={() => setStatsMode((v) => !v)}
+          className={`rounded border px-2.5 py-1.5 text-xs ${statsMode ? "border-accent text-accent" : "border-border text-text hover:bg-surface-2"}`}
+        >
+          {s.open}
+        </button>
+        <button
+          type="button"
           disabled={busy || shown.length === 0}
           onClick={() => void exportPrintRows(shown, t)}
           className="ml-auto rounded border border-border px-2.5 py-1.5 text-xs text-text hover:bg-surface-2 disabled:opacity-40"
@@ -278,7 +288,7 @@ function Drawer({ t, onClose }: { t: PrintJobsStrings; onClose: () => void }) {
           {t.exportCsv}
         </button>
       </div>
-      {body()}
+      {statsMode ? <StatsView t={t} s={s} /> : body()}
       {notice && <div className="border-t border-border px-4 py-2 text-xs text-amber-700 dark:text-amber-400">{notice}</div>}
     </DialogShell>
   );
@@ -286,3 +296,4 @@ function Drawer({ t, onClose }: { t: PrintJobsStrings; onClose: () => void }) {
 
 const rowStatus = (status: string, t: PrintJobsStrings): string =>
   status === "sent" ? t.sent : status === "failed" ? t.failed : status === "queued" ? t.queued : status;
+

@@ -52,6 +52,38 @@ export interface LocalJobRow {
   channel?: string;
 }
 
+export interface PrintStatsBucket {
+  key: string;
+  total: number;
+  sent: number;
+  failed: number;
+  copies: number;
+}
+
+export interface PrintJobStats {
+  total: number;
+  sent: number;
+  failed: number;
+  copies: number;
+  byDay: PrintStatsBucket[];
+  byPrinter: PrintStatsBucket[];
+  byTemplate: PrintStatsBucket[];
+  byOperator: PrintStatsBucket[];
+  byChannel: PrintStatsBucket[];
+}
+
+export async function printJobStats(
+  filter: Pick<PrintJobFilter, "from" | "to" | "printer" | "operator"> = {},
+): Promise<ServerResult<PrintJobStats>> {
+  const query = new URLSearchParams();
+  if (filter.from) query.set("from", filter.from);
+  if (filter.to) query.set("to", filter.to);
+  if (filter.printer) query.set("printer", filter.printer);
+  if (filter.operator) query.set("operator", filter.operator);
+  const suffix = query.size > 0 ? `?${query.toString()}` : "";
+  return serverRequest<PrintJobStats>(`/print-jobs/stats${suffix}`);
+}
+
 export async function listPrintJobs(filter: PrintJobFilter = {}): Promise<ServerResult<PrintJobPage>> {
   const query = new URLSearchParams();
   if (filter.from) query.set("from", filter.from);

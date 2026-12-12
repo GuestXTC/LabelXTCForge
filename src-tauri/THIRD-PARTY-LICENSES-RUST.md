@@ -5824,7 +5824,7 @@ SOFTWARE.
 
 Used by:
 
-- [zplab 0.12.3](https://github.com/u8array/ZPLab)
+- [zplab 0.12.4](https://github.com/u8array/ZPLab)
 - [block2 0.6.2](https://github.com/madsmtm/objc2)
 - [brotli-decompressor 6.0.1](https://github.com/dropbox/rust-brotli-decompressor)
 - [cargo_toml 1.0.1](https://gitlab.com/lib.rs/cargo_toml)
@@ -8517,5 +8517,6 @@ the following restrictions:
 
 3. This notice may not be removed or altered from any source distribution.
 ````
+
 
 
