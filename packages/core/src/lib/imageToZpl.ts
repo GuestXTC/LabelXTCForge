@@ -35,13 +35,42 @@ export interface MonoRaster {
   heightDots: number;
 }
 
-/** Threshold RGBA pixels (paddedWidth stride) into packed 1-bit rows.
- *  BT.601 luminance; lum < threshold = black dot. */
-export function packMonoBits(
+/** How continuous-tone pixels become dots. `none` is the plain threshold;
+ *  `floyd` diffuses the quantisation error (photos, gradients); `ordered` uses
+ *  a 4×4 Bayer matrix (stable patterns, thin lines). */
+export type DitherMode = "none" | "floyd" | "ordered";
+
+export const DITHER_MODES = ["none", "floyd", "ordered"] as const;
+
+const BAYER4 = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+] as const;
+
+/** BT.601 luminance over the RGBA pixels (paddedWidth stride). */
+function luminanceOf(
   pixels: Uint8ClampedArray,
   paddedWidth: number,
   heightDots: number,
-  threshold: number,
+): Float32Array {
+  const out = new Float32Array(paddedWidth * heightDots);
+  for (let i = 0; i < out.length; i++) {
+    const idx = i * 4;
+    out[i] =
+      0.299 * (pixels[idx] ?? 255) +
+      0.587 * (pixels[idx + 1] ?? 255) +
+      0.114 * (pixels[idx + 2] ?? 255);
+  }
+  return out;
+}
+
+/** Packs a 0/1 dot map into rows, MSB-first within each byte. */
+function packBits(
+  on: Uint8Array,
+  paddedWidth: number,
+  heightDots: number,
 ): Uint8Array {
   const bytesPerRow = paddedWidth / 8;
   const bytes = new Uint8Array(bytesPerRow * heightDots);
@@ -50,17 +79,70 @@ export function packMonoBits(
       let byte = 0;
       for (let bit = 0; bit < 8; bit++) {
         const px = byteIdx * 8 + bit;
-        const idx = (row * paddedWidth + px) * 4;
-        const lum =
-          0.299 * (pixels[idx] ?? 255) +
-          0.587 * (pixels[idx + 1] ?? 255) +
-          0.114 * (pixels[idx + 2] ?? 255);
-        if (lum < threshold) byte |= 0x80 >> bit;
+        if (on[row * paddedWidth + px]) byte |= 0x80 >> bit;
       }
       bytes[row * bytesPerRow + byteIdx] = byte;
     }
   }
   return bytes;
+}
+
+/** Threshold RGBA pixels (paddedWidth stride) into packed 1-bit rows.
+ *  BT.601 luminance; lum < threshold = black dot. `dither` shapes the dot map
+ *  before packing, so preview and print stay bit-identical. */
+export function packMonoBits(
+  pixels: Uint8ClampedArray,
+  paddedWidth: number,
+  heightDots: number,
+  threshold: number,
+  dither: DitherMode = "none",
+): Uint8Array {
+  const count = paddedWidth * heightDots;
+  const on = new Uint8Array(count);
+  if (dither === "none") {
+    for (let i = 0; i < count; i++) {
+      const idx = i * 4;
+      const lum =
+        0.299 * (pixels[idx] ?? 255) +
+        0.587 * (pixels[idx + 1] ?? 255) +
+        0.114 * (pixels[idx + 2] ?? 255);
+      if (lum < threshold) on[i] = 1;
+    }
+    return packBits(on, paddedWidth, heightDots);
+  }
+
+  const lum = luminanceOf(pixels, paddedWidth, heightDots);
+  if (dither === "ordered") {
+    // Shift each pixel by −48..+48 before the fixed threshold: the classic
+    // 4×4 Bayer pattern, at a strength that keeps text-like art legible.
+    for (let y = 0; y < heightDots; y++) {
+      for (let x = 0; x < paddedWidth; x++) {
+        const i = y * paddedWidth + x;
+        const bias = (((BAYER4[y & 3]?.[x & 3] ?? 0) + 0.5) / 16 - 0.5) * 96;
+        if ((lum[i] ?? 255) + bias < threshold) on[i] = 1;
+      }
+    }
+    return packBits(on, paddedWidth, heightDots);
+  }
+
+  // Floyd–Steinberg, left-to-right. Errors beyond the edges are dropped.
+  for (let y = 0; y < heightDots; y++) {
+    for (let x = 0; x < paddedWidth; x++) {
+      const i = y * paddedWidth + x;
+      const old = lum[i] ?? 255;
+      const black = old < threshold;
+      if (black) on[i] = 1;
+      const err = old - (black ? 0 : 255);
+      if (x + 1 < paddedWidth) lum[i + 1] = (lum[i + 1] ?? 0) + (err * 7) / 16;
+      if (y + 1 < heightDots) {
+        const down = i + paddedWidth;
+        if (x > 0) lum[down - 1] = (lum[down - 1] ?? 0) + (err * 3) / 16;
+        lum[down] = (lum[down] ?? 0) + (err * 5) / 16;
+        if (x + 1 < paddedWidth) lum[down + 1] = (lum[down + 1] ?? 0) + err / 16;
+      }
+    }
+  }
+  return packBits(on, paddedWidth, heightDots);
 }
 
 /** Expand the packed bits back to RGBA for the WYSIWYG preview: black where
@@ -106,6 +188,7 @@ export function rasterizeMono(
   widthDots: number,
   threshold: number,
   rotation: ZplRotation = 'N',
+  dither: DitherMode = 'none',
 ): MonoRaster | null {
   // widthDots<=0 (a degenerate ^GF import with bytesPerRow 0) would leave a 0
   // canvas dimension, and getImageData throws IndexSizeError on it; fail safe
@@ -141,7 +224,7 @@ export function rasterizeMono(
 
   const pixels = ctx.getImageData(0, 0, paddedWidth, outH).data;
   return {
-    bytes: packMonoBits(pixels, paddedWidth, outH, threshold),
+    bytes: packMonoBits(pixels, paddedWidth, outH, threshold, dither),
     bytesPerRow,
     paddedWidth,
     widthDots: outW,
@@ -155,8 +238,9 @@ export function monoPreviewCanvas(
   img: HTMLImageElement,
   widthDots: number,
   threshold: number,
+  dither: DitherMode = 'none',
 ): HTMLCanvasElement | null {
-  const raster = rasterizeMono(img, widthDots, threshold);
+  const raster = rasterizeMono(img, widthDots, threshold, 'N', dither);
   return raster ? rasterPreviewCanvas(raster) : null;
 }
 
@@ -189,12 +273,14 @@ export async function imageToGFA(
   widthDots: number,
   threshold = 128,
   rotation: ZplRotation = 'N',
+  dither: DitherMode = 'none',
 ): Promise<GfaResult> {
   return gfaFromImage(
     await loadImage(dataUrl, 'Failed to load image for GFA conversion'),
     widthDots,
     threshold,
     rotation,
+    dither,
   );
 }
 
@@ -206,8 +292,9 @@ export function gfaFromImage(
   widthDots: number,
   threshold = 128,
   rotation: ZplRotation = 'N',
+  dither: DitherMode = 'none',
 ): GfaResult {
-  const raster = rasterizeMono(img, widthDots, threshold, rotation);
+  const raster = rasterizeMono(img, widthDots, threshold, rotation, dither);
   if (!raster) throw new Error("Could not rasterize image");
   return {
     zpl: gfaFromRaster(raster),

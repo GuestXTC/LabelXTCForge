@@ -4,7 +4,7 @@ import { useT } from '../hooks/useT';
 import { buttonCls, inputCls, labelCls } from '../components/Properties/styles';
 import { disabledCls } from '../components/ui/formStyles';
 import { loadImageFile, getImage } from '@zplab/core/lib/imageCache';
-import { imageToGFA } from '@zplab/core/lib/imageToZpl';
+import { DITHER_MODES, imageToGFA, type DitherMode } from '@zplab/core/lib/imageToZpl';
 import { formatStoragePath, MAX_STORAGE_NAME_LEN, sanitizeStorageName, STORAGE_DEVICES, uploadedGraphicPath } from '@zplab/core/lib/storagePath';
 import { SectionCard, StaticSectionCard } from '../components/Properties/SectionCard';
 import { UnitNumberInput } from '../components/Properties/UnitNumberInput';
@@ -18,10 +18,13 @@ import { listsStoredGraphic, storedGraphicRows } from '@zplab/core/lib/storedObj
 import { DeliverySelect } from '../components/Properties/DeliverySelect';
 import { useCachedImages } from '../hooks/useCachedImages';
 import { useLabelStore } from '../store/labelStore';
+import { imageStrings } from '../locales/imageStrings';
 
 export const imagePanel: ObjectTypeUi<ImageProps> = {
   PropertiesPanel: ({ obj, onChange, locked }) => {
     const t = useT();
+    const locale = useLabelStore((s) => s.locale);
+    const is = imageStrings(locale);
     const p = obj.props;
     const fileRef = useRef<HTMLInputElement>(null);
     const [uploading, setUploading] = useState(false);
@@ -35,7 +38,7 @@ export const imagePanel: ObjectTypeUi<ImageProps> = {
       setUploadFailed(false);
       try {
         const entry = await loadImageFile(file);
-        const result = await imageToGFA(entry.dataUrl, p.widthDots, p.threshold);
+        const result = await imageToGFA(entry.dataUrl, p.widthDots, p.threshold, 'N', p.dither ?? 'none');
         onChange({ imageId: entry.id, _gfaCache: result.zpl, ...retiredSources(p.storedAs) });
       } catch {
         // Surface the failure inline (non-image MIME, oversized, decode error).
@@ -43,7 +46,7 @@ export const imagePanel: ObjectTypeUi<ImageProps> = {
       } finally {
         setUploading(false);
       }
-    }, [onChange, p.widthDots, p.threshold, p.storedAs]);
+    }, [onChange, p.widthDots, p.threshold, p.dither, p.storedAs]);
 
     const handleImageSelect = useCallback(async (imageId: string) => {
       // An empty pick sets up a recall-only reference, so it must keep storedAs rather than retire it like a real pick.
@@ -55,23 +58,30 @@ export const imagePanel: ObjectTypeUi<ImageProps> = {
       if (!img) return;
       // A width-0 image (dimensionless SVG) rejects; still select it, just with
       // no cache, so the emit stays blank instead of leaving stale bytes.
-      const result = await imageToGFA(img.dataUrl, p.widthDots, p.threshold).catch(() => null);
+      const result = await imageToGFA(img.dataUrl, p.widthDots, p.threshold, 'N', p.dither ?? 'none').catch(() => null);
       onChange({ imageId, _gfaCache: result?.zpl, ...retiredSources(p.storedAs) });
-    }, [onChange, p.widthDots, p.threshold, p.storedAs]);
+    }, [onChange, p.widthDots, p.threshold, p.dither, p.storedAs]);
 
     const handleWidthChange = useCallback(async (widthDots: number) => {
       const img = getImage(p.imageId);
       if (!img) { onChange({ widthDots }); return; }
-      const result = await imageToGFA(img.dataUrl, widthDots, p.threshold).catch(() => null);
+      const result = await imageToGFA(img.dataUrl, widthDots, p.threshold, 'N', p.dither ?? 'none').catch(() => null);
       onChange(result ? { widthDots, _gfaCache: result.zpl } : { widthDots });
-    }, [onChange, p.imageId, p.threshold]);
+    }, [onChange, p.imageId, p.threshold, p.dither]);
 
     const handleThresholdChange = useCallback(async (threshold: number) => {
       const img = getImage(p.imageId);
       if (!img) { onChange({ threshold }); return; }
-      const result = await imageToGFA(img.dataUrl, p.widthDots, threshold).catch(() => null);
+      const result = await imageToGFA(img.dataUrl, p.widthDots, threshold, 'N', p.dither ?? 'none').catch(() => null);
       onChange(result ? { threshold, _gfaCache: result.zpl } : { threshold });
-    }, [onChange, p.imageId, p.widthDots]);
+    }, [onChange, p.imageId, p.widthDots, p.dither]);
+
+    const handleDitherChange = useCallback(async (dither: DitherMode) => {
+      const img = getImage(p.imageId);
+      if (!img) { onChange({ dither }); return; }
+      const result = await imageToGFA(img.dataUrl, p.widthDots, p.threshold, 'N', dither).catch(() => null);
+      onChange(result ? { dither, _gfaCache: result.zpl } : { dither });
+    }, [onChange, p.imageId, p.widthDots, p.threshold]);
 
     const storedAs = p.storedAs;
     const setupGraphics = useLabelStore((s) => s.printerProfile.setupGraphics);
@@ -210,6 +220,27 @@ export const imagePanel: ObjectTypeUi<ImageProps> = {
             />
             <span className="text-[10px] text-muted font-mono text-right">{p.threshold}</span>
           </div>
+
+          {/* Dithering: shapes the dot map before packing. Only a cached bitmap
+              can re-encode; a recall-only ~DY keeps its stored bytes. */}
+          {cached && (
+            <div className="flex flex-col gap-1">
+              <FieldLabel cmd={p.storedAs ? "~DY" : "^GF"}>{is.dither}</FieldLabel>
+              <Select<string>
+                value={p.dither ?? 'none'}
+                aria-label={is.dither}
+                onChange={(value) => void handleDitherChange(value as DitherMode)}
+                groups={[{
+                  options: DITHER_MODES.map((mode) => ({
+                    value: mode,
+                    label: mode === 'none' ? is.ditherNone : mode === 'floyd' ? is.ditherFloyd : is.ditherOrdered,
+                    badge: mode,
+                  })),
+                }]}
+              />
+              <p className="text-[10px] text-muted font-mono leading-snug">{is.ditherHint}</p>
+            </div>
+          )}
 
           {/* Rotation control only for a rotatable inline bitmap; storedAs/rawGf
               emit upright (isImageRotatable is the single gate). */}

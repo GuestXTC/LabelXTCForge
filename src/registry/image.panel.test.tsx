@@ -4,7 +4,11 @@ import { render, cleanup, act, fireEvent, waitFor } from "@testing-library/react
 import { putImage, removeImage } from "@zplab/core/lib/imageCache";
 
 // jsdom loads no image, so a real encode would sit out the 15 s decode timeout.
-vi.mock("@zplab/core/lib/imageToZpl", () => ({ imageToGFA: vi.fn(async () => ({ zpl: "^GFA,4,4,1,00FFFF00" })) }));
+vi.mock("@zplab/core/lib/imageToZpl", async (importOriginal) => {
+  const real = await importOriginal<typeof ImageToZpl>();
+  return { ...real, imageToGFA: vi.fn(async () => ({ zpl: "^GFA,4,4,1,00FFFF00" })) };
+});
+import type * as ImageToZpl from "@zplab/core/lib/imageToZpl";
 import { imagePanel } from "./image.panel";
 import { useLabelStore } from "../store/labelStore";
 import type { ImageProps } from "@zplab/core/registry/image";

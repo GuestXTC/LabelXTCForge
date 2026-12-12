@@ -67,6 +67,8 @@ import { VariableBuilderModal } from "./Properties/VariableBuilderModal";
 import { mmToUnit } from "@zplab/core/lib/units";
 import { localeOptions } from "../locales";
 import { useT } from "../hooks/useT";
+import { useAutosaveRecovery } from "../hooks/useAutosaveRecovery";
+import { autosaveStrings } from "../locales/autosaveStrings";
 import { useChrome } from "../hooks/useChrome";
 import { kbd } from "../lib/kbd";
 import { useGlobalShortcuts } from "../hooks/useGlobalShortcuts";
@@ -119,6 +121,9 @@ export function AppShell() {
   const setTheme = useLabelStore((s) => s.setTheme);
   const locale = useLabelStore((s) => s.locale);
   const setLocale = useLabelStore((s) => s.setLocale);
+  // Crash-recovery snapshot of the previous run, offered once at startup.
+  const autosave = useAutosaveRecovery();
+  const autosaveText = autosaveStrings(locale);
   const userError = useLabelStore((s) => s.userError);
   const clearUserError = useLabelStore((s) => s.clearUserError);
   const replacedDesign = useLabelStore((s) => s.replacedDesign);
@@ -306,6 +311,33 @@ export function AppShell() {
   // 顶部通知条：桌面与手机共用同一份 JSX，避免两套文案漂移。
   const renderNotices = () => (
     <>
+      {autosave.pending && (
+        <div className="shrink-0 flex items-center gap-3 px-4 py-2 bg-accent-dim border-b border-border font-mono text-[10px] text-text">
+          <Tooltip content={autosaveText.hint}>
+            <span className="flex-1">
+              {formatTemplate(autosaveText.foundFmt, {
+                time: new Date(autosave.pending.savedAt).toLocaleTimeString(locale, {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                }),
+                n: String(autosave.pending.objects),
+              })}
+            </span>
+          </Tooltip>
+          <button
+            onClick={autosave.restore}
+            className="shrink-0 px-2 py-0.5 rounded bg-accent text-bg hover:opacity-90 transition-opacity"
+          >
+            {autosaveText.restore}
+          </button>
+          <button
+            onClick={autosave.discard}
+            className="shrink-0 px-2 py-0.5 rounded border border-border text-muted hover:text-text transition-colors"
+          >
+            {autosaveText.discard}
+          </button>
+        </div>
+      )}
       {(appUpdate.phase === "available" || appUpdate.phase === "installing" || appUpdate.phase === "installed" || appUpdate.phase === "error") && (
         <div className="shrink-0 flex items-center gap-3 px-4 py-2 bg-accent-dim border-b border-border font-mono text-[10px] text-text">
           <span className="flex-1">

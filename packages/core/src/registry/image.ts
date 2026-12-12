@@ -3,7 +3,7 @@ import type { ObjectTypeCore } from '../types/ObjectType';
 import { SETUP_UPLOAD_MAX_CHARS, type SetupGraphic } from '../types/PrinterProfile';
 import { graphicBoxAnchor } from './zplHelpers';
 import { getImage } from '../lib/imageCache';
-import { gfaFromRaster, rasterizeMono, scaledHeightDots } from '../lib/imageToZpl';
+import { DITHER_MODES, gfaFromRaster, rasterizeMono, scaledHeightDots, type DitherMode } from '../lib/imageToZpl';
 import { formatStoragePath, parseStoragePath, uploadedGraphicPath, type StoragePath } from '../lib/storagePath';
 import { findSetupEntry } from '../lib/setupEntries';
 import { isAxisSwapped, objectRotation, type ZplRotation, ROTATION_SPEC } from './rotation';
@@ -79,7 +79,10 @@ export interface ImageProps {
    *  not resolve to a cached image. */
   heightDots?: number;
   threshold: number;
-  /** Cached GFA ZPL string; regenerated when image/width/threshold changes */
+  /** Dot-shaping before packing. Absent reads as `none` (a plain threshold),
+   *  so designs saved before dithering existed keep their exact output. */
+  dither?: DitherMode;
+  /** Cached GFA ZPL string; regenerated when image/width/threshold/dither changes */
   _gfaCache?: string;
   /** Verbatim `^GF` for graphics we can't decode into an editable bitmap
    *  (binary B, compressed C, `:Z64:`, ACS run-length); re-emitted as-is to
@@ -108,14 +111,20 @@ export interface ImageProps {
 
 /** Synchronously generate ^GFA using a blocking canvas (for toZPL), rotation
  *  baked in. Shares the encoder (rasterizeMono) with the async panel path. */
-function gfaSync(dataUrl: string, widthDots: number, threshold: number, rotation: ZplRotation): string {
+function gfaSync(
+  dataUrl: string,
+  widthDots: number,
+  threshold: number,
+  rotation: ZplRotation,
+  dither: DitherMode,
+): string {
   // Headless (Node/MCP): no Image decode; emits the anchor without bytes.
   if (typeof Image === "undefined") return '';
   const img = new Image();
   // data-URL loads are synchronous on a freshly-created Image.
   img.src = dataUrl;
   if (!img.complete || !img.naturalWidth) return '';
-  const raster = rasterizeMono(img, widthDots, threshold, rotation);
+  const raster = rasterizeMono(img, widthDots, threshold, rotation, dither);
   return raster ? gfaFromRaster(raster) : '';
 }
 
@@ -280,7 +289,7 @@ const SHIP_SOURCE_CACHE = new WeakMap<ImageProps, { value: string | undefined }>
 export function inlineGfaFor(p: ImageProps, rotation: ZplRotation = 'N'): string | undefined {
   const img = getImage(p.imageId);
   if (!img) return undefined;
-  return gfaSync(img.dataUrl, p.widthDots, p.threshold, rotation) || undefined;
+  return gfaSync(img.dataUrl, p.widthDots, p.threshold, rotation, p.dither ?? 'none') || undefined;
 }
 
 /** The ^GF bytes to ship, cache or fresh encode; undefined means nothing prints. Both stream sites read this. */
@@ -405,6 +414,7 @@ export const IMAGE_PROP_SPECS: PropSpecs<ImageProps> = {
   widthDots: { type: 'number', scale: 'never' },
   heightDots: { type: 'number', scale: 'never' },
   threshold: { type: 'number', integer: true, min: 1, max: 255, scale: 'never' },
+  dither: { type: 'string', values: DITHER_MODES },
   _gfaCache: { type: 'string' },
   rawGf: { type: 'string' },
   storedAs: { type: 'object' },
@@ -423,15 +433,16 @@ export const image: ObjectTypeCore<ImageProps> = {
     imageId: '',
     widthDots: 200,
     threshold: 128,
+    dither: 'none',
     rotation: 'N',
   },
   defaultSize: { width: 200, height: 200 },
 
-  // A width/threshold change without a fresh cache in the same change
+  // A width/threshold/dither change without a fresh cache in the same change
   // invalidates the bytes, or emit/preflight would use the stale raster.
   normalizeChanges: (obj, changes) => {
     const next = changes.props as Partial<ImageProps> | undefined;
-    if (!next || !('widthDots' in next || 'threshold' in next) || '_gfaCache' in next) {
+    if (!next || !('widthDots' in next || 'threshold' in next || 'dither' in next) || '_gfaCache' in next) {
       return changes;
     }
     // Only when a source image can re-encode them: otherwise the cache is the
