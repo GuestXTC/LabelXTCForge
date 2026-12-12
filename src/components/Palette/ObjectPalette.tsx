@@ -28,6 +28,7 @@ import { CollapsibleSection } from '../ui/CollapsibleSection';
 import { inputCls } from '../ui/formStyles';
 import { rowDragId, isRowDragId, ROW_PREFIX, CANVAS_DROPPABLE_ID, type PaletteDragData } from '../../dnd/types';
 import type { PaletteRow } from '../../store/slices/uiSlice';
+import { IconLibraryDialog } from '../Icons/IconLibraryDialog';
 
 /** Drop an entry centred on the visible (printable) label area, which ^LS can
  *  shift off the physical center (double-click / "no drag" path). In a row
@@ -267,6 +268,7 @@ export function ObjectPalette() {
   const t = useT();
   const locale = useLabelStore((s) => s.loadedLocale);
   const [query, setQuery] = useState('');
+  const [iconsOpen, setIconsOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const rows = useLabelStore((s) => s.paletteRows);
   const view = useLabelStore((s) => s.paletteView);
@@ -360,6 +362,13 @@ export function ObjectPalette() {
             aria-label={t.palette.searchPlaceholder}
           />
         </div>
+        <button
+          type="button"
+          onClick={() => setIconsOpen(true)}
+          className="flex items-center justify-center gap-1.5 rounded border border-border px-2 py-1 text-[11px] text-muted hover:border-accent hover:text-accent"
+        >
+          图标库 / Icons
+        </button>
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto px-2 pb-3 pt-2 flex flex-col gap-3">
@@ -420,7 +429,9 @@ export function ObjectPalette() {
       <DragOverlay>{activeEntry && !overCanvas ? <DragChip icon={activeEntry.icon} label={activeEntry.label} /> : null}</DragOverlay>
 
       {menu && <ContextMenu sections={menu.data} x={menu.x} y={menu.y} onClose={close} />}
+      {iconsOpen && <IconLibraryDialog onClose={() => setIconsOpen(false)} />}
     </div>
   );
 }
+
 
