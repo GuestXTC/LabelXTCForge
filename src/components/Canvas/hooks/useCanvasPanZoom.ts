@@ -9,6 +9,8 @@ interface Options {
   onZoomChange: (zoom: number) => void;
   fitZoom: number;
   containerRef: React.RefObject<HTMLDivElement | null>;
+  /** How far the label may be dragged before a sliver must stay visible. */
+  panLimit?: { x: number; y: number };
 }
 
 export interface PanZoomState {
@@ -57,8 +59,18 @@ export function pinchZoomPan(
   };
 }
 
-export function useCanvasPanZoom({ zoom, onZoomChange, fitZoom, containerRef }: Options): PanZoomState {
+export function useCanvasPanZoom({ zoom, onZoomChange, fitZoom, containerRef, panLimit }: Options): PanZoomState {
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const limitX = panLimit?.x ?? Number.POSITIVE_INFINITY;
+  const limitY = panLimit?.y ?? Number.POSITIVE_INFINITY;
+  const limitRef = useRef({ x: limitX, y: limitY });
+  useLayoutEffect(() => {
+    limitRef.current = { x: limitX, y: limitY };
+  }, [limitX, limitY]);
+  const clampPan = (p: { x: number; y: number }) => ({
+    x: Math.max(-limitRef.current.x, Math.min(limitRef.current.x, p.x)),
+    y: Math.max(-limitRef.current.y, Math.min(limitRef.current.y, p.y)),
+  });
   const [spaceDown, setSpaceDown] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const isPanningRef = useRef(false);
@@ -83,7 +95,7 @@ export function useCanvasPanZoom({ zoom, onZoomChange, fitZoom, containerRef }: 
           Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoomRef.current * (e.deltaY < 0 ? 1.1 : 0.9))),
         );
       } else {
-        setPanOffset((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY }));
+        setPanOffset((p) => clampPan({ x: p.x - e.deltaX, y: p.y - e.deltaY }));
       }
     };
     el.addEventListener("wheel", onWheel, { passive: false });
@@ -154,7 +166,7 @@ export function useCanvasPanZoom({ zoom, onZoomChange, fitZoom, containerRef }: 
       const cy = (a.clientY + b.clientY) / 2;
       const next = pinchZoomPan(pinchRef.current, cx, cy, dist);
       if (next.zoom !== zoomRef.current) onZoomChangeRef.current(next.zoom);
-      setPanOffset({ x: next.panX, y: next.panY });
+      setPanOffset(clampPan({ x: next.panX, y: next.panY }));
     };
     const onTouchEnd = (e: TouchEvent) => {
       if (e.touches.length < 2) pinchRef.current = null;
@@ -200,10 +212,12 @@ export function useCanvasPanZoom({ zoom, onZoomChange, fitZoom, containerRef }: 
     const dx = e.clientX - panStartRef.current.mouseX;
     const dy = e.clientY - panStartRef.current.mouseY;
     if (Math.abs(dx) > 2 || Math.abs(dy) > 2) didPanRef.current = true;
-    setPanOffset({
-      x: panStartRef.current.panX + dx,
-      y: panStartRef.current.panY + dy,
-    });
+    setPanOffset(
+      clampPan({
+        x: panStartRef.current.panX + dx,
+        y: panStartRef.current.panY + dy,
+      }),
+    );
   };
 
   const onMouseUp = () => {
@@ -233,3 +247,4 @@ export function useCanvasPanZoom({ zoom, onZoomChange, fitZoom, containerRef }: 
     cursor,
   };
 }
+

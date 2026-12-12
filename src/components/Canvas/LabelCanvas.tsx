@@ -533,6 +533,10 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
     onZoomChange(fitZoom);
   }, [usableWidth, usableHeight, fitZoom, onZoomChange]);
 
+  const panLimit = {
+    x: Math.max(0, usableWidth / 2 + (effectiveWidthMm * SCREEN_PX_PER_MM * zoom) / 2 - 48),
+    y: Math.max(0, usableHeight / 2 + (label.heightMm * SCREEN_PX_PER_MM * zoom) / 2 - 48),
+  };
   const {
     panOffset,
     spaceDown,
@@ -545,7 +549,7 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
     onMouseMove: onPanMouseMove,
     onMouseUp: onPanMouseUp,
     cursor,
-  } = useCanvasPanZoom({ zoom, onZoomChange, fitZoom, containerRef });
+  } = useCanvasPanZoom({ zoom, onZoomChange, fitZoom, containerRef, panLimit });
 
   const scale = SCREEN_PX_PER_MM * zoom;
   // Probes variable DEFAULTS, not the previewed row, so a preview toggle cannot move the persisted anchor x.
