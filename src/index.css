@@ -245,6 +245,19 @@ textarea:focus {
   outline-offset: 1px;
 }
 
+/* 设置对话框的表单区比停靠面板宽裕，控件整体放大一档：输入 15px、留白更高。 */
+.ps-form input:not([type='checkbox']):not([type='radio']) {
+  padding: 9px 12px;
+  font-size: 15px;
+}
+.ps-form label {
+  font-size: 13px !important;
+}
+.ps-form input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+}
+
 /* 对话框统一抬高一层，浅色底上才立得住。 */
 .shadow-2xl { box-shadow: 0 24px 60px -20px rgba(16, 24, 40, 0.35), 0 8px 20px -12px rgba(16, 24, 40, 0.18); }
 

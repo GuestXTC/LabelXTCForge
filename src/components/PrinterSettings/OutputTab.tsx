@@ -1,18 +1,25 @@
-import { InformationCircleIcon } from "@heroicons/react/24/outline";
+import { InformationCircleIcon, MapPinIcon, PrinterIcon } from "@heroicons/react/24/outline";
 import { useT } from "../../hooks/useT";
 import { useLabelStore } from "../../store/labelStore";
 import { UnitNumberInput } from "../Properties/UnitNumberInput";
 import { Tooltip } from "../ui/Tooltip";
-import { labelCls, fieldGridCols, fieldGridCell } from "../ui/formStyles";
+import { fieldGridCols, fieldGridCell } from "../ui/formStyles";
 import { RegionFocus } from "./printerIllustration";
-import { ZplBoundedIntInput, ZplCheckbox } from "./zplFieldPrimitives";
+import { commandTagCls, ZplBoundedIntInput, ZplCheckbox } from "./zplFieldPrimitives";
 import { PrintQuantityInput } from "./PrintQuantityInput";
 import { LABEL_HOME_RANGE, LABEL_SHIFT_RANGE, LABEL_TOP_RANGE } from "@zplab/core/types/LabelConfig";
+
+const cardCls = "flex flex-col gap-4 rounded-lg border border-border bg-surface-2/40 p-4";
+const headingCls = "flex items-center gap-1.5 text-[13px] font-semibold text-text";
+const hintIconCls = "w-4 h-4 text-muted cursor-help";
 
 /** Print-time output settings (offsets, shift, quantities). These are
  *  per-label ZPL (^LH/^LT/^LS/^PQ) and stay in labelConfig; they live here
  *  rather than in the label panel because they position the print on the
- *  DEVICE, which the printer illustration visualizes per focused field. */
+ *  DEVICE, which the printer illustration visualizes per focused field.
+ *  Two cards: where the print lands (offsets), and how many come out (quantity,
+ *  pauses and copies). No new strings: each card is named by a label the
+ *  fields already have. */
 export function OutputTab() {
   const t = useT();
   const label = useLabelStore((s) => s.label);
@@ -20,14 +27,15 @@ export function OutputTab() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <span className={labelCls}>
-          {t.label.offsetsHeading}
+      <section className={cardCls}>
+        <div className={headingCls}>
+          <MapPinIcon className="w-4 h-4 text-accent" />
+          <h3>{t.label.offsetsHeading}</h3>
           <Tooltip content={t.label.offsetsHint}>
-            <InformationCircleIcon className="w-3.5 h-3.5 ml-1 inline-block align-text-bottom text-muted cursor-help" />
+            <InformationCircleIcon className={hintIconCls} />
           </Tooltip>
-        </span>
-        <div className={`grid grid-cols-3 ${fieldGridCols}`}>
+        </div>
+        <div className={`grid grid-cols-3 gap-x-4 ${fieldGridCols}`}>
           <RegionFocus region="originX" className={fieldGridCell}>
             <UnitNumberInput
               label={t.label.labelHomeX}
@@ -67,58 +75,73 @@ export function OutputTab() {
               className="contents"
             />
           </RegionFocus>
+          <RegionFocus region="shift" className={fieldGridCell}>
+            <UnitNumberInput
+              label={t.label.labelShift}
+              valueDots={label.labelShift}
+              // ^LS shifts content left; the canvas viewport frames a non-negative
+              // shift. Negatives round-trip from import but aren't authored here
+              // (spec: "if print position is less than 0, set ^LS to 0").
+              minDots={0}
+              maxDots={LABEL_SHIFT_RANGE.max}
+              allowUnset
+              onChangeDots={(labelShift) => setLabelConfig({ labelShift })}
+              scope="design"
+              zplCmd="^LS"
+              className="contents"
+            />
+          </RegionFocus>
         </div>
-      </div>
+      </section>
 
-      <RegionFocus region="shift">
-        <UnitNumberInput
-          label={t.label.labelShift}
-          valueDots={label.labelShift}
-          // ^LS shifts content left; the canvas viewport frames a non-negative
-          // shift. Negatives round-trip from import but aren't authored here
-          // (spec: "if print position is less than 0, set ^LS to 0").
-          minDots={0}
-          maxDots={LABEL_SHIFT_RANGE.max}
-          allowUnset
-          onChangeDots={(labelShift) => setLabelConfig({ labelShift })}
-          scope="design"
-          zplCmd="^LS"
-        />
-      </RegionFocus>
-
-      <RegionFocus region="stack" className="flex flex-col gap-4">
-        <PrintQuantityInput />
-        <ZplBoundedIntInput
-          label={t.label.pauseCount}
-          command="^PQ"
-          min={0}
-          max={99999999}
-          value={label.pauseCount}
-          onChange={(pauseCount) => setLabelConfig({ pauseCount })}
-        />
-        <ZplCheckbox
-          text={t.label.programmablePause}
-          command="^PP"
-          checked={label.programmablePause === true}
-          onChange={(v) => setLabelConfig({ programmablePause: v || undefined })}
-        />
-        <ZplBoundedIntInput
-          label={t.label.replicates}
-          command="^PQ"
-          min={0}
-          max={99999999}
-          value={label.replicates}
-          onChange={(replicates) => setLabelConfig({ replicates })}
-        />
-        <ZplCheckbox
-          text={t.label.overridePauseCount}
-          command="^PQ"
-          checked={label.overridePauseCount === "Y"}
-          onChange={(checked) =>
-            setLabelConfig({ overridePauseCount: checked ? "Y" : undefined })
-          }
-          hint={t.label.overridePauseCountHint}
-        />
+      <RegionFocus region="stack">
+        <section className={cardCls}>
+          <div className="flex items-center justify-between gap-2">
+            <div className={headingCls}>
+              <PrinterIcon className="w-4 h-4 text-accent" />
+              <h3>{t.label.printQuantity}</h3>
+            </div>
+            <span className={commandTagCls}>^PQ</span>
+          </div>
+          <div className={`grid grid-cols-2 gap-x-4 ${fieldGridCols}`}>
+            <PrintQuantityInput hideLabel width="w-full" />
+            <ZplBoundedIntInput
+              label={t.label.pauseCount}
+              command="^PQ"
+              min={0}
+              max={99999999}
+              value={label.pauseCount}
+              onChange={(pauseCount) => setLabelConfig({ pauseCount })}
+              width="w-full"
+            />
+            <ZplBoundedIntInput
+              label={t.label.replicates}
+              command="^PQ"
+              min={0}
+              max={99999999}
+              value={label.replicates}
+              onChange={(replicates) => setLabelConfig({ replicates })}
+              width="w-full"
+            />
+          </div>
+          <div className="flex flex-wrap items-start gap-x-8 gap-y-2 rounded-lg bg-surface px-3 py-2.5">
+            <ZplCheckbox
+              text={t.label.programmablePause}
+              command="^PP"
+              checked={label.programmablePause === true}
+              onChange={(v) => setLabelConfig({ programmablePause: v || undefined })}
+            />
+            <ZplCheckbox
+              text={t.label.overridePauseCount}
+              command="^PQ"
+              checked={label.overridePauseCount === "Y"}
+              onChange={(checked) =>
+                setLabelConfig({ overridePauseCount: checked ? "Y" : undefined })
+              }
+              hint={t.label.overridePauseCountHint}
+            />
+          </div>
+        </section>
       </RegionFocus>
     </div>
   );

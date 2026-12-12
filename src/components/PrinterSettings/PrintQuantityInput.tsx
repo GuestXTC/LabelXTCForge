@@ -3,7 +3,7 @@ import { useLabelStore, selectEditorFrozen } from "../../store/labelStore";
 import { ZplBoundedIntInput } from "./zplFieldPrimitives";
 
 /** The labels each print asks for. */
-export function PrintQuantityInput() {
+export function PrintQuantityInput({ hideLabel, width }: { hideLabel?: boolean; width?: string } = {}) {
   const t = useT();
   const printQuantity = useLabelStore((s) => s.label.printQuantity ?? 1);
   const setLabelConfig = useLabelStore((s) => s.setLabelConfig);
@@ -23,6 +23,8 @@ export function PrintQuantityInput() {
         // 1 is the printer's own default, so the design leaves ^PQ out for it.
         setLabelConfig({ printQuantity: next > 1 ? next : undefined });
       }}
+      hideLabel={hideLabel}
+      width={width}
       required
       disabled={frozen}
       hint={frozen ? t.printerSettings.frozenHint : undefined}

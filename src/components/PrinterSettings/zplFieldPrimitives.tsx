@@ -1,14 +1,17 @@
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import { Tooltip } from "../ui/Tooltip";
-import { labelCls, inputCls, zplCommandTagCls } from "../ui/formStyles";
+import { labelCls, inputCls } from "../ui/formStyles";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Select } from "../ui/Select";
 import { clampBoundedInt, readBoundedInt } from "@zplab/core/lib/inputParse";
 import { stripUnsafeChars } from "@zplab/core/types/PrinterProfile";
 
-const commandTagCls = zplCommandTagCls;
-const hintCls = "font-mono text-[10px] text-muted/70 normal-case tracking-normal";
+/** Read-only command tag inside the settings dialog: a small grey pill rather than bare mono text. */
+export const commandTagCls =
+  "shrink-0 rounded-md bg-surface-2 border border-border px-1.5 py-0.5 font-mono text-[11px] leading-none text-muted";
+
+const hintCls = "text-[12px] leading-relaxed text-muted";
 
 export function ZplFieldHint({ children }: { children: ReactNode }) {
   return <span className={hintCls}>{children}</span>;
@@ -65,11 +68,11 @@ export function ZplCheckbox({
       <label className="flex items-center gap-2 cursor-pointer">
         <input
           type="checkbox"
-          className="accent-accent"
+          className="h-4 w-4 shrink-0 cursor-pointer rounded accent-accent"
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
         />
-        <span className="text-xs text-text">{text}</span>
+        <span className="text-[13px] text-text">{text}</span>
       </label>
       <span className={commandTagCls}>{command}</span>
     </div>
@@ -394,6 +397,8 @@ export function ZplBoundedIntInput({
   tooltip,
   disabled,
   required,
+  hideLabel,
+  width = "w-36",
 }: {
   label: string;
   command: string;
@@ -406,16 +411,20 @@ export function ZplBoundedIntInput({
   tooltip?: string;
   disabled?: boolean;
   required?: boolean;
+  /** Draw only the input (named by aria-label) when a group heading above already carries the name. */
+  hideLabel?: boolean;
+  /** Input width class; the default suits a stacked single-column form. */
+  width?: string;
 }) {
   const id = useId();
   const inputBox = (
-    <div className="w-32">
-      <BoundedIntControl id={id} min={min} max={max} value={value} onChange={onChange} disabled={disabled} required={required} />
+    <div className={width}>
+      <BoundedIntControl id={id} min={min} max={max} value={value} onChange={onChange} disabled={disabled} required={required} ariaLabel={hideLabel ? label : undefined} />
     </div>
   );
   return (
     <ZplField>
-      <ZplCommandLabel text={label} command={command} htmlFor={id} tooltip={tooltip} />
+      {hideLabel ? null : <ZplCommandLabel text={label} command={command} htmlFor={id} tooltip={tooltip} />}
       {unit
         ? (
           <div className="flex items-center gap-2">
