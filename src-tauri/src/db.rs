@@ -587,7 +587,11 @@ fn where_clause(
   Ok((parts.join(" AND "), binds))
 }
 
-async fn fetch_table(conn: &mut DbConn, table: &str, query: Option<&DbQuery>) -> Result<Rows, DbError> {
+async fn fetch_table(
+  conn: &mut DbConn,
+  table: &str,
+  query: Option<&DbQuery>,
+) -> Result<Rows, DbError> {
   // Membership check against the live table list is what makes the
   // identifier splice below safe.
   if !list_tables(conn).await?.iter().any(|t| t == table) {
@@ -613,7 +617,11 @@ async fn fetch_table(conn: &mut DbConn, table: &str, query: Option<&DbQuery>) ->
   let order_by = match query.and_then(|q| q.order_by.as_deref()) {
     Some(asked) => {
       let column = column_of(&headers, asked)?;
-      let direction = if query.is_some_and(|q| q.descending) { "DESC" } else { "ASC" };
+      let direction = if query.is_some_and(|q| q.descending) {
+        "DESC"
+      } else {
+        "ASC"
+      };
       format!(
         "{} {direction}, {tiebreak}",
         text_cell(dialect, &quote_ident(dialect, column))
@@ -1125,7 +1133,9 @@ mod tests {
         descending: true,
         limit: Some(1),
       };
-      let got = fetch_table(&mut conn, "items", Some(&contains)).await.unwrap();
+      let got = fetch_table(&mut conn, "items", Some(&contains))
+        .await
+        .unwrap();
       assert_eq!(got.rows.len(), 1);
       assert_eq!(got.rows[0][0], "A-1");
       assert!(!got.truncated);
@@ -1145,4 +1155,3 @@ mod tests {
     });
   }
 }
-
