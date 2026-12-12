@@ -683,16 +683,19 @@ function LabelConfigPanel({
           />
         </div>
 
+        {/* 一行「宽度 / 高度」兼作下面两个输入的标题（右侧是单位切换），
+            输入自身不再重复画标签。 */}
         <div className="flex items-center justify-between">
           <span className={labelCls}>
             {t.label.width} / {t.label.height}
           </span>
-          <div className="flex rounded overflow-hidden border border-border text-[10px] font-mono">
+          <div className="flex rounded-md overflow-hidden border border-border bg-surface-2 font-mono text-[10px]">
             {(["mm", "cm", "in"] as const).map((u) => (
               <button
                 key={u}
                 onClick={() => onUnitChange(u)}
-                className={`px-1.5 py-0.5 transition-colors ${u === unit ? "bg-accent text-bg" : "text-muted hover:text-text"}`}
+                aria-pressed={u === unit}
+                className={`px-2 py-0.5 transition-colors ${u === unit ? "bg-accent text-bg" : "text-muted hover:text-text"}`}
               >
                 {u}
               </button>
@@ -705,6 +708,7 @@ function LabelConfigPanel({
         <div className={`grid grid-cols-2 ${fieldGridCols}`}>
           <UnitNumberInput
             label={t.label.width}
+            hideLabel
             valueDots={mmToDots(label.widthMm, label.dpmm)}
             minDots={mmToDots(1, label.dpmm)}
             onChangeDots={(dots) => {
@@ -716,6 +720,7 @@ function LabelConfigPanel({
           />
           <UnitNumberInput
             label={t.label.height}
+            hideLabel
             valueDots={mmToDots(label.heightMm, label.dpmm)}
             minDots={mmToDots(1, label.dpmm)}
             onChangeDots={(dots) => {
@@ -779,8 +784,11 @@ function LabelConfigPanel({
             onChange={(v) => onUpdate({ defaultFontId: v || undefined })}
           />
         </div>
+        {/* 两段「统一修改」的说明较长，收进标签旁的问号提示，面板不再被大段灰字撑高。 */}
         <div className="flex flex-col gap-1">
-          <FieldLabel cmd="^A">{c.unifyFont}</FieldLabel>
+          <FieldLabel cmd="^A" hint={c.unifyFontHint}>
+            {c.unifyFont}
+          </FieldLabel>
           <Select
             aria-label={c.unifyFont}
             value={unifiedValue}
@@ -788,28 +796,20 @@ function LabelConfigPanel({
             disabled={locked}
             onChange={applyFontEverywhere}
           />
-          <span className="text-[10px] text-muted">
-            {c.unifyFontHint}
-          </span>
         </div>
-        <div className="flex flex-col gap-1">
-          <FieldLabel cmd="^A">{c.unifySize}</FieldLabel>
-          <UnitNumberInput
-            label={c.unifySizeLabel}
-            valueDots={unifiedHeight}
-            minDots={1}
-            allowUnset
-            disabled={locked}
-            onChangeDots={(h) => {
-              if (h !== undefined) setAllTextFontSize(h);
-            }}
-            scope="design"
-            zplCmd="^A"
-          />
-          <span className="text-[10px] text-muted">
-            {c.unifySizeHint}
-          </span>
-        </div>
+        <UnitNumberInput
+          label={c.unifySizeLabel}
+          hint={c.unifySizeHint}
+          valueDots={unifiedHeight}
+          minDots={1}
+          allowUnset
+          disabled={locked}
+          onChangeDots={(h) => {
+            if (h !== undefined) setAllTextFontSize(h);
+          }}
+          scope="design"
+          zplCmd="^A"
+        />
         <div className={`grid grid-cols-2 ${fieldGridCols}`}>
           <UnitNumberInput
             label={t.label.defaultFontHeight}

@@ -25,6 +25,11 @@ interface UnitNumberInputProps {
    *  the label's own scale (a page ^JM must not reinterpret it), 'physical' raw
    *  head dots (^PW/^LL, never ^JM-scaled). Required so every call site decides. */
   scope: 'page' | 'design' | 'physical';
+  /** Hint shown as an info icon beside the label. */
+  hint?: string;
+  /** Draw the input without its label row, for fields whose name is already
+   *  carried by a group heading right above (the label survives as aria-label). */
+  hideLabel?: boolean;
 }
 
 /**
@@ -45,6 +50,8 @@ export function UnitNumberInput({
   zplCmd,
   className,
   scope,
+  hint,
+  hideLabel,
 }: UnitNumberInputProps) {
   const id = useId();
   const unit = useLabelStore((s) => s.canvasSettings.unit);
@@ -76,10 +83,15 @@ export function UnitNumberInput({
 
   return (
     <div className={className ?? 'flex flex-col gap-1'}>
-      <FieldLabel cmd={zplCmd} htmlFor={id}>{`${label} (${unitLabel(unit)})`}</FieldLabel>
+      {hideLabel ? null : (
+        <FieldLabel cmd={zplCmd} htmlFor={id} hint={hint}>
+          {`${label} (${unitLabel(unit)})`}
+        </FieldLabel>
+      )}
       <input
         id={id}
         type="number"
+        aria-label={hideLabel ? `${label} (${unitLabel(unit)})` : undefined}
         className={inputCls}
         value={display}
         min={minDots !== undefined ? toUnit(minDots) : undefined}

@@ -9,6 +9,7 @@ import {
   PrinterIcon,
   EyeIcon,
   ArrowPathIcon,
+  CursorArrowRaysIcon,
 } from "@heroicons/react/24/outline";
 import { TableDialog } from "./Table/TableDialog";
 import type { TableProps } from "@zplab/core/registry/table";
@@ -56,11 +57,11 @@ function BigButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`flex w-[62px] flex-col items-center gap-1 rounded py-[6px] transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+      className={`flex w-[68px] flex-col items-center gap-1.5 rounded-lg py-[7px] transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
         accent ? "text-accent hover:bg-accent-dim" : "text-text hover:bg-surface-2"
       }`}
     >
-      <IconComponent className={`h-[22px] w-[22px] ${accent ? "text-accent" : "text-text"}`} />
+      <IconComponent className={`h-[26px] w-[26px] ${accent ? "text-accent" : "text-text"}`} />
       <span className="whitespace-nowrap text-[12px] leading-none">{label}</span>
     </button>
   );
@@ -82,31 +83,39 @@ function QuickProps() {
   const leaf = node && !isGroup(node) ? node : undefined;
 
   const cell = (label: string, value: string | number, onChange?: (v: number) => void) => (
-    <label className="flex items-center gap-1">
-      <span className="text-[11px] text-muted">{label}</span>
+    <label className="flex items-center gap-1.5">
+      <span className="text-[12px] text-muted">{label}</span>
       <input
         type="number"
         value={value}
         disabled={!onChange}
         onChange={(e) => onChange?.(Number(e.target.value))}
-        className="h-[22px] w-[52px] rounded border border-border bg-surface px-1 text-[11px] text-text outline-none focus:border-accent disabled:opacity-50"
+        className="h-[26px] w-[64px] rounded-md border border-border bg-surface px-1.5 text-[12px] font-mono text-text outline-none focus:border-accent disabled:opacity-50"
       />
     </label>
   );
 
   const mm = (dots: number) => Math.round((dots / dpmm) * 10) / 10;
 
+  // 没选中对象时不摆一排灰色空框：给一句明确的提示，选中后才出现可编辑的输入。
+  if (!leaf) {
+    return (
+      <div className="flex h-[44px] items-center gap-2 rounded-lg bg-surface-2 px-3 text-[12px] text-muted">
+        <CursorArrowRaysIcon className="h-[18px] w-[18px] shrink-0" />
+        <span>{c.noneSelected}</span>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col justify-center gap-1 px-2">
-      <div className="flex items-center gap-2">
-        {cell(c.xPos, leaf ? mm(leaf.x) : "—", leaf ? (v) => updateObject(leaf.id, { x: Math.round(v * dpmm) }) : undefined)}
-        {cell(c.yPos, leaf ? mm(leaf.y) : "—", leaf ? (v) => updateObject(leaf.id, { y: Math.round(v * dpmm) }) : undefined)}
-        {cell(c.rotation, leaf ? leaf.rotation ?? 0 : "—", leaf ? (v) => updateObject(leaf.id, { rotation: v }) : undefined)}
+      <div className="flex items-center gap-2.5">
+        {cell(c.xPos, mm(leaf.x), (v) => updateObject(leaf.id, { x: Math.round(v * dpmm) }))}
+        {cell(c.yPos, mm(leaf.y), (v) => updateObject(leaf.id, { y: Math.round(v * dpmm) }))}
+        {cell(c.rotation, leaf.rotation ?? 0, (v) => updateObject(leaf.id, { rotation: v }))}
       </div>
       <span className="text-[10px] leading-none text-muted">
-        {leaf
-          ? formatTemplate(c.selectedOneFmt, { n: "1", type: leaf.type })
-          : c.noneSelected}
+        {formatTemplate(c.selectedOneFmt, { n: "1", type: leaf.type })}
       </span>
     </div>
   );

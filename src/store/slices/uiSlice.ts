@@ -418,7 +418,14 @@ export const createUiSlice: StateCreator<LabelState, [], [], UiSlice> = (set, ge
     try {
       const translations = await loadLocale(locale);
       // Locale may have changed again meanwhile; only the latest wins.
-      if (get().locale === locale) set({ translations, loadedLocale: locale });
+      if (get().locale === locale) {
+        set({ translations, loadedLocale: locale });
+        // 标记页面语言：CJK 下表单标签不再拉字距（见 index.css 的 :lang 规则），
+        // 读屏软件也据此选发音。
+        if (typeof document !== 'undefined' && document.documentElement) {
+          document.documentElement.lang = locale === 'zh-hans' ? 'zh-Hans' : locale === 'zh-hant' ? 'zh-Hant' : locale;
+        }
+      }
     } catch (err) {
       // Failed fetch (e.g. offline switch, broken deploy): the previous
       // dictionary stays active and loadedLocale keeps showing that.

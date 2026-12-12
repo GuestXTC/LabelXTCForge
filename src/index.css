@@ -205,6 +205,17 @@ html, body {
 /* 小号等宽文本在浅色底上偏细，略加字重更清晰。 */
 .font-mono { font-weight: 450; }
 
+/* 字距只对拉丁字母有意义：中日文的表单标签套 tracking 会把每个汉字拆开，
+   标签又松又长。界面语言是 CJK 时一律归零，其它语言保持原样。 */
+:lang(zh) .tracking-wider,
+:lang(zh) .tracking-widest,
+:lang(ja) .tracking-wider,
+:lang(ja) .tracking-widest,
+:lang(ko) .tracking-wider,
+:lang(ko) .tracking-widest {
+  letter-spacing: normal;
+}
+
 /* 输入框、下拉与次要按钮在白色面板上留一点厚度。 */
 input, textarea, select { font-size: inherit; }
 

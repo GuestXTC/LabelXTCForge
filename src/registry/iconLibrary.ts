@@ -11,6 +11,15 @@ export interface LibraryIcon {
   d: string;
 }
 
+/** Shelf wording for the library, shared by its entry button and dialog so the
+ *  two never drift. Only the Chinese UI has its own face; every other locale
+ *  falls back to English until a translation is added here. */
+export function iconLibraryTitle(locale: string): string {
+  if (locale === 'zh-hans') return '图标库';
+  if (locale === 'zh-hant') return '圖示庫';
+  return 'Icons';
+}
+
 export const LIBRARY_ICONS: readonly LibraryIcon[] = [
   { id: 'arrow-up', en: 'Up arrow', zh: '向上箭头', d: 'M12 20V5 M5 12l7-7 7 7' },
   { id: 'arrow-down', en: 'Down arrow', zh: '向下箭头', d: 'M12 4v15 M19 12l-7 7-7-7' },

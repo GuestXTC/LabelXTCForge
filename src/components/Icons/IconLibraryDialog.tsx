@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { newId } from '@zplab/core/lib/ids';
 import { putImage } from '@zplab/core/lib/imageCache';
 import { useLabelStore, currentPageLabel } from '../../store/labelStore';
-import { LIBRARY_ICONS, type LibraryIcon } from '../../registry/iconLibrary';
+import { iconLibraryTitle, LIBRARY_ICONS, type LibraryIcon } from '../../registry/iconLibrary';
 
 interface IconText { title: string; hint: string; close: string }
 
 const FALLBACK: IconText = { title: 'Icon library', hint: 'Click an icon to insert it as a printable image.', close: 'Close' };
 
 const TEXT: Record<string, IconText> = {
-  en: { title: 'Icon library', hint: 'Click an icon to insert it as a printable image.', close: 'Close' },
+  en: FALLBACK,
   'zh-hans': { title: '图标库', hint: '点一个图标，按目标 dpi 栅格化后作为图片插入。', close: '关闭' },
   'zh-hant': { title: '圖示庫', hint: '點一個圖示，按目標 dpi 柵格化後作為圖片插入。', close: '關閉' },
 };
@@ -62,7 +62,7 @@ async function insertIcon(icon: LibraryIcon): Promise<void> {
 
 export function IconLibraryDialog({ onClose }: { onClose: () => void }) {
   const locale = useLabelStore((s) => s.locale);
-  const t = TEXT[locale] ?? FALLBACK;
+  const t = TEXT[locale] ?? { ...FALLBACK, title: iconLibraryTitle(locale) };
   const [busy, setBusy] = useState('');
 
   const insert = (icon: LibraryIcon) => {

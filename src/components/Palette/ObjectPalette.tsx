@@ -11,8 +11,10 @@ import {
   PhotoIcon,
   QrCodeIcon,
   TableCellsIcon,
+  Squares2X2Icon,
 } from '@heroicons/react/16/solid';
 import { addableGroupsFor } from './paletteGroups';
+import { iconLibraryTitle } from '../../registry/iconLibrary';
 import { StarGlyph } from './StarGlyph';
 import { buildFavoritesAddMenu, buildPaletteRowMenu } from './paletteActions';
 import { ContextMenu, type MenuSection } from '../ui/ContextMenu';
@@ -46,8 +48,10 @@ function spawnCentered(entry: AddableEntry) {
   if (pos) state.addObject(entry.type, pos, entry.propsOverride);
 }
 
+// Tile look: a hairline appears on hover so each entry reads as one grabbable
+// unit, and the pair of columns stays evenly aligned.
 const rowBodyCls =
-  'group relative flex flex-col items-center justify-center gap-1 px-1 py-2 rounded-sm hover:bg-surface-2 cursor-grab active:cursor-grabbing select-none transition text-center';
+  'group relative flex flex-col items-center justify-center gap-1 px-1 py-2 rounded-md border border-transparent text-text hover:border-border hover:bg-surface-2 cursor-grab active:cursor-grabbing active:bg-accent-dim select-none transition text-center';
 
 const BARCODE_1D = new Set([
   'code128', 'code39', 'code93', 'code11', 'code49', 'codabar', 'codablock',
@@ -62,7 +66,7 @@ const STACKED_2D = new Set(['pdf417', 'micropdf417']);
  *  `|||`), which read as placeholder text. Types with a real meaning now get
  *  a heroicon; geometry types keep their clean geometric glyph. */
 function EntryGlyph({ entry }: { entry: AddableEntry }) {
-  const cls = 'h-[22px] w-[22px]';
+  const cls = 'h-6 w-6';
   // Presets share a base type, so id wins over type: the four text variants
   // must not all read as the same paragraph mark.
   switch (entry.id) {
@@ -102,7 +106,7 @@ function IconSlot({ entry }: { entry: AddableEntry }) {
   const showZpl = useLabelStore((s) => s.showZplCommands);
   // Fixed-size slot so toggling glyph vs command badge never shifts the label.
   return (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-text transition-colors group-hover:text-accent">
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-text transition-colors group-hover:bg-surface group-hover:text-accent">
       {showZpl && entry.zplCmd ? (
         <span className="font-mono text-[10px] leading-none">{entry.zplCmd}</span>
       ) : (
@@ -365,9 +369,10 @@ export function ObjectPalette() {
         <button
           type="button"
           onClick={() => setIconsOpen(true)}
-          className="flex items-center justify-center gap-1.5 rounded border border-border px-2 py-1 text-[11px] text-muted hover:border-accent hover:text-accent"
+          className="flex items-center justify-center gap-1.5 rounded-md border border-border bg-surface-2 px-2 py-1.5 text-[12px] text-text transition-colors hover:border-accent hover:bg-accent-dim hover:text-accent"
         >
-          图标库 / Icons
+          <Squares2X2Icon className="h-4 w-4 text-muted" />
+          {iconLibraryTitle(locale)}
         </button>
       </div>
 

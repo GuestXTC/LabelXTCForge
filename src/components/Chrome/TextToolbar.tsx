@@ -5,6 +5,7 @@ import {
   Bars3Icon,
   Bars4Icon,
   BoldIcon,
+  LanguageIcon,
 } from "@heroicons/react/24/outline";
 import { useLabelStore, useCurrentObjects, currentPageLabel } from "../../store/labelStore";
 import { fontPrimaryGroup, fontSelectGroups } from "../Properties/fontSelectGroups";
@@ -215,7 +216,8 @@ export function TextToolbar() {
         />
       </div>
 
-      <span className="ml-auto pr-1 text-[11px] text-muted">
+      <span className={`flex items-center gap-1.5 pr-1 text-[12px] text-muted ${disabled ? '' : 'ml-auto'}`}>
+        {disabled && <LanguageIcon className="h-[18px] w-[18px] shrink-0" />}
         {disabled ? c.textSelectHint : formatTemplate(c.textSelectedFmt, { n: String(texts.length) })}
       </span>
     </div>
