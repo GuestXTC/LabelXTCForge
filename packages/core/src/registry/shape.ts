@@ -1,7 +1,9 @@
 import type { PropSpecs } from '../types/propSpec';
 import type { ObjectTypeCore } from '../types/ObjectType';
-import { graphicBoxAnchor, sizedAnchorBox, wrapReverse, ZPL_COLORS, type ZplColor } from './zplHelpers';
-import { commitWidthHeightTransform } from './transformHelpers';
+import type { LabelObjectBase } from '../types/LabelObject';
+import { graphicBoxAnchor, wrapReverse, ZPL_COLORS, type ZplColor } from './zplHelpers';
+import { commitRotatedWidthHeightTransform } from './transformHelpers';
+import { isAxisSwapped, objectRotation, ROTATION_SPEC, type ZplRotation } from './rotation';
 import { SHAPE_KINDS, type ShapeKind } from '../lib/shapeOutline';
 import { shapeGfaCached } from '../lib/shapeRaster';
 
@@ -18,6 +20,11 @@ export interface ShapeProps {
   /** Solid fill instead of an outline. */
   filled: boolean;
   color: ZplColor;
+  /** Quarter-turn orientation. width/height stay upright; the printed bitmap
+   *  is rasterised rotated and its footprint swaps axes on R/B. Required so the
+   *  shared rotated-resize commit type-checks; designs saved before rotation
+   *  existed read as 'N' through objectRotation. */
+  rotation: ZplRotation;
   /** Field-level inversion (^LRY wrap), same as box/ellipse. */
   reverse?: boolean;
   /** Last ^GF generated for these props. Written by `toZPL` and persisted so
@@ -32,12 +39,27 @@ export const SHAPE_PROP_SPECS: PropSpecs<ShapeProps> = {
   thickness: { type: 'number', scale: 'dots' },
   filled: { type: 'boolean' },
   color: { type: 'string', values: ZPL_COLORS },
+  rotation: ROTATION_SPEC,
   reverse: { type: 'boolean' },
   _gfaCache: { type: 'string' },
 };
 
 /** Props that change the bits; editing one drops the cached payload. */
-const RASTER_KEYS = ['kind', 'width', 'height', 'thickness', 'filled'] as const;
+const RASTER_KEYS = ['kind', 'width', 'height', 'thickness', 'filled', 'rotation'] as const;
+
+/** Footprint the field occupies: a quarter turn swaps the upright box. Shared
+ *  by the ^GF/^GB anchor and (via objectBounds) the selection math. */
+export function shapeAnchorBox(
+  obj: LabelObjectBase & { props: ShapeProps },
+): { x: number; y: number; width: number; height: number } {
+  const swap = isAxisSwapped(objectRotation(obj.props));
+  return {
+    x: obj.x,
+    y: obj.y,
+    width: swap ? obj.props.height : obj.props.width,
+    height: swap ? obj.props.width : obj.props.height,
+  };
+}
 
 export const shape: ObjectTypeCore<ShapeProps> = {
   label: 'Shape',
@@ -54,12 +76,13 @@ export const shape: ObjectTypeCore<ShapeProps> = {
     thickness: 3,
     filled: false,
     color: 'B',
+    rotation: 'N',
   },
   defaultSize: { width: 200, height: 120 },
 
-  commitTransform: commitWidthHeightTransform,
+  commitTransform: commitRotatedWidthHeightTransform,
 
-  anchorBox: sizedAnchorBox,
+  anchorBox: shapeAnchorBox,
 
   normalizeChanges: (obj, changes) => {
     // A geometry edit invalidates the pre-rendered payload; keeping it would
@@ -75,13 +98,15 @@ export const shape: ObjectTypeCore<ShapeProps> = {
 
   toZPL: (obj) => {
     const p = obj.props;
-    const anchor = graphicBoxAnchor(obj, sizedAnchorBox(obj));
+    const box = shapeAnchorBox(obj);
+    const anchor = graphicBoxAnchor(obj, box);
     const gfa = p._gfaCache ?? shapeGfaCached(p);
     if (!gfa) {
       // Headless host with no cached payload: a real box beats a silent
-      // no-op, and the preflight surface flags the substitution.
-      const t = p.filled ? Math.min(p.width, p.height) : Math.max(1, p.thickness);
-      return wrapReverse(p.reverse, `${anchor}^GB${p.width},${p.height},${t},${p.color},0^FS`);
+      // no-op, and the preflight surface flags the substitution. The box takes
+      // the rotated footprint so the fallback still lands where the shape would.
+      const t = p.filled ? Math.min(box.width, box.height) : Math.max(1, p.thickness);
+      return wrapReverse(p.reverse, `${anchor}^GB${box.width},${box.height},${t},${p.color},0^FS`);
     }
     // ^FR inverts the field so a white shape knocks its silhouette out of a
     // dark background, the same trick box/ellipse use via color.

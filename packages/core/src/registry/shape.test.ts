@@ -29,6 +29,7 @@ function leaf(kind: ShapeProps['kind'], extra: Partial<ShapeProps> = {}): LabelO
       thickness: 3,
       filled: false,
       color: 'B',
+      rotation: 'N',
       ...extra,
     },
   } as LabelObjectBase & { type: 'shape'; props: ShapeProps };
@@ -95,5 +96,39 @@ describe('shape emit', () => {
       props: { width: 200 },
     } as never);
     expect((next as { props: { _gfaCache?: string } }).props._gfaCache).toBeUndefined();
+  });
+
+  it('drops the payload when only the rotation changes', () => {
+    const next = shape.normalizeChanges?.(leaf('star5', { _gfaCache: '^GFA,8,8,1,FF' }), {
+      props: { rotation: 'R' },
+    } as never);
+    expect((next as { props: { _gfaCache?: string } }).props._gfaCache).toBeUndefined();
+  });
+
+  it('carries the cached bytes untouched, so a rotated shape keeps its bits', () => {
+    const zpl = shape.toZPL(leaf('star5', { rotation: 'R', _gfaCache: '^GFA,8,16,2,FF' }));
+    expect(zpl).toContain('^FO40,60');
+    expect(zpl).toContain('^GFA,8,16,2,FF');
+  });
+
+  it('swaps the fallback box on a quarter turn', () => {
+    expect(shape.toZPL(leaf('moon', { rotation: 'R' }))).toContain('^GB80,120,3,B,0');
+    expect(shape.toZPL(leaf('moon', { rotation: 'I' }))).toContain('^GB120,80,3,B,0');
+  });
+});
+
+describe('shape transform / anchor', () => {
+  it('anchor box swaps axes on R/B only', () => {
+    const obj = leaf('rect', { rotation: 'R' });
+    expect(shape.anchorBox?.(obj)).toEqual({ x: 40, y: 60, width: 80, height: 120 });
+    const upright = leaf('rect');
+    expect(shape.anchorBox?.(upright)).toEqual({ x: 40, y: 60, width: 120, height: 80 });
+  });
+
+  it('resize commits in pre-rotation axes', () => {
+    const ctx = { sx: 2, sy: 1, snap: (n: number) => n, nodeHeight: 0, anchor: null, resizeMode: 'frame' as const };
+    // R turns the field: a horizontal drag scales the upright height.
+    expect(shape.commitTransform?.(leaf('rect', { rotation: 'R' }), ctx)).toEqual({ width: 120, height: 160 });
+    expect(shape.commitTransform?.(leaf('rect'), ctx)).toEqual({ width: 240, height: 80 });
   });
 });

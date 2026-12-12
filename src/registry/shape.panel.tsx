@@ -6,6 +6,7 @@ import { UnitNumberInput } from '../components/Properties/UnitNumberInput';
 import { SectionCard } from '../components/Properties/SectionCard';
 import { FieldLabel, ZplCmd } from '../components/Properties/ZplCmd';
 import { Select } from '../components/ui/Select';
+import { RotationSelect } from '../components/Properties/RotationSelect';
 import { fieldGridCols, fieldGridCell } from '../components/ui/formStyles';
 import { SHAPE_KINDS, type ShapeKind, type ShapeProps } from '@zplab/core/registry/shape';
 import { shapeName } from '../locales/shapeNames';
@@ -85,6 +86,14 @@ export const shapePanel: ObjectTypeUi<ShapeProps> = {
             ] }]}
           />
         </div>
+
+        {/* Quarter turn; the ^GFA raster is re-baked rotated (no ink rotation
+            command exists), so the footprint swaps axes on 90/270. */}
+        <RotationSelect
+          value={p.rotation ?? 'N'}
+          onChange={(rotation) => onChange({ rotation })}
+          zplCmd="^GF"
+        />
 
         <div className="flex items-center justify-between gap-2">
           <label className="flex items-center gap-2 cursor-pointer">

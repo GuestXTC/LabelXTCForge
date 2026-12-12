@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createCanvas } from '@napi-rs/canvas';
-import { paintShape, type ShapePaintCtx } from './shapeOutline';
+import { applyShapeRotation, paintShape, type ShapePaintCtx } from './shapeOutline';
+import { shapeEmitDims } from './shapeRaster';
 
 function inkRatio(kind: Parameters<typeof paintShape>[1], filled: boolean, w = 120, h = 80): number {
   const canvas = createCanvas(w, h);
@@ -50,5 +51,36 @@ describe('shape raster', () => {
     const at = (x: number, y: number) => (ctx.getImageData(x, y, 1, 1).data[0] ?? 255) < 128;
     expect(at(70, 60)).toBe(false); // inside the bite
     expect(at(20, 60)).toBe(true); // left limb of the crescent
+  });
+
+  it('a quarter turn emits a swapped box and turns the artwork with it', () => {
+    expect(shapeEmitDims(160, 80, 'N')).toEqual({ width: 160, height: 80 });
+    expect(shapeEmitDims(160, 80, 'R')).toEqual({ width: 80, height: 160 });
+    expect(shapeEmitDims(160, 80, 'B')).toEqual({ width: 80, height: 160 });
+    expect(shapeEmitDims(160, 80, 'I')).toEqual({ width: 160, height: 80 });
+
+    // Upright arrow points right; R must point it down in an 80x160 box.
+    const canvas = createCanvas(80, 160);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 80, 160);
+    applyShapeRotation(ctx, 'R', 80, 160);
+    paintShape(ctx as unknown as ShapePaintCtx, 'arrowRight', 160, 80, 4, true);
+    const at = (x: number, y: number) => (ctx.getImageData(x, y, 1, 1).data[0] ?? 255) < 128;
+    expect(at(40, 150)).toBe(true); // tip, now at the bottom
+    expect(at(40, 20)).toBe(true); // shaft, now near the top
+    expect(at(75, 5)).toBe(false); // source top-left corner landed at top-right
+  });
+
+  it('B turns the same artwork the other way', () => {
+    const canvas = createCanvas(80, 160);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 80, 160);
+    applyShapeRotation(ctx, 'B', 80, 160);
+    paintShape(ctx as unknown as ShapePaintCtx, 'arrowRight', 160, 80, 4, true);
+    const at = (x: number, y: number) => (ctx.getImageData(x, y, 1, 1).data[0] ?? 255) < 128;
+    expect(at(40, 10)).toBe(true); // tip, now at the top
+    expect(at(40, 140)).toBe(true); // shaft, now near the bottom
   });
 });

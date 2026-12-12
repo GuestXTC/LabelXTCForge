@@ -11,6 +11,8 @@
  * because that is the vocabulary label authors already know.
  */
 
+import type { ZplRotation } from '../registry/rotation';
+
 export const SHAPE_KINDS = [
   // boxes
   'rect',
@@ -418,4 +420,40 @@ export function paintShape(
   c.lineWidth = t * 2;
   c.stroke();
   c.restore();
+}
+
+/** Minimal 2D transform surface the rasteriser needs on top of the path API. */
+export interface ShapeTransformCtx {
+  translate(x: number, y: number): void;
+  rotate(angle: number): void;
+}
+
+/**
+ * Canvas transform that places an upright w x h outline inside a destW x destH
+ * box for a quarter-turn orientation. Same mapping as rotatedGroupTransform
+ * on the Konva canvas, and the only way a shape turns: the firmware has no
+ * rotate-graphic command, so the bits are baked rotated.
+ */
+export function applyShapeRotation(
+  c: ShapeTransformCtx,
+  rotation: ZplRotation,
+  destW: number,
+  destH: number,
+): void {
+  switch (rotation) {
+    case 'R':
+      c.translate(destW, 0);
+      c.rotate(Math.PI / 2);
+      return;
+    case 'I':
+      c.translate(destW, destH);
+      c.rotate(Math.PI);
+      return;
+    case 'B':
+      c.translate(0, destH);
+      c.rotate(-Math.PI / 2);
+      return;
+    default:
+      return;
+  }
 }

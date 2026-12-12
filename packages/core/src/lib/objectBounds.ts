@@ -5,10 +5,11 @@
 // Rotation note (verified, not guessed): the numeric `LabelObjectBase.rotation`
 // is never read by any renderer (only a store default of 0). What actually
 // drives rendered orientation is the per-type `props.rotation` ("N"|"R"|"I"|"B")
-// for text/symbol and every barcode. box/ellipse/image carry NO rotation
+// for text/symbol and every barcode. box/ellipse carry NO rotation
 // at all and their renderers never rotate the node, so their bbox is the raw
-// prop footprint. line orientation lives in `props.angle`; its bbox comes from
-// the two endpoints.
+// prop footprint. image and shape rotate by re-rasterising their bitmap, so
+// their footprint swaps axes on R/B. line orientation lives in `props.angle`;
+// its bbox comes from the two endpoints.
 
 import type { LabelObject } from "../types/Group";
 import { getAllLeaves, isGroup } from "../types/Group";
@@ -286,10 +287,15 @@ function objectBoxDots(obj: LabelObject, ctx: ObjectBoundsCtx): BoundingBoxDots 
 
   switch (obj.type) {
     case "box":
-    case "ellipse":
-    case "shape": {
+    case "ellipse": {
       const p = obj.props;
       return { x: obj.x, y: obj.y, width: p.width, height: p.height };
+    }
+    case "shape": {
+      // props stay upright; the printed/rendered footprint turns with the field.
+      const p = obj.props;
+      const fp = rotatedFootprint(p.width, p.height, objectRotation(p));
+      return { x: obj.x, y: obj.y, width: fp.width, height: fp.height };
     }
     case "image": {
       const p = obj.props;

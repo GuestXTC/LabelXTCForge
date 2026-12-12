@@ -1063,12 +1063,15 @@ export const LabelCanvas = forwardRef<LabelCanvasHandle, Props>(function LabelCa
     : null;
   // Gate the image rotate button on isImageRotatable, not on a rotation prop:
   // pre-feature saves omit it, and objectRotation defaults a rotatable image to
-  // 'N' so the button still shows.
+  // 'N' so the button still shows. Shapes are gated on the type for the same
+  // reason: a design saved before shape rotation existed has no `rotation`.
   const stepRotation = !singleSelected
     ? null
     : singleSelected.type === "image"
       ? (isImageRotatable(singleSelected.props as ImageProps) ? objectRotation(singleSelected.props) : null)
-      : getStepRotation(singleSelected);
+      : singleSelected.type === "shape"
+        ? objectRotation(singleSelected.props)
+        : getStepRotation(singleSelected);
   // Shape primitives get the single-rotate button too, not only via a group.
   const singleShapeRotatable =
     !!singleSelected && !isGroup(singleSelected) && SHAPE_PRIMITIVE_TYPES.has(singleSelected.type);

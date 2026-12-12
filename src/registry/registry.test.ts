@@ -697,9 +697,10 @@ describe('ObjectRegistry', () => {
   });
 
   // The rotation prop's existence IS the rotatability capability (spawn, panel,
-  // canvas and emit all key off it). qrcode rotates via a baked ^GFA like image;
-  // maxicode stays off (^BD has no orientation slot, MaxiCode is omnidirectional). Belongs
-  // here only with a working o=N/R/I/B or a baked graphic emit.
+  // canvas and emit all key off it). qrcode/shape rotate via a baked ^GFA like
+  // image; maxicode stays off (^BD has no orientation slot, MaxiCode is
+  // omnidirectional). Belongs here only with a working o=N/R/I/B or a baked
+  // graphic emit.
   it('rotation prop membership matches the ZPL orientation capability', () => {
     const rotatable = Object.entries(ObjectRegistry)
       .filter(([, def]) => 'rotation' in (def.defaultProps as object))
@@ -710,7 +711,7 @@ describe('ObjectRegistry', () => {
       'code49', 'code93', 'datamatrix', 'ean13', 'ean8', 'gs1databar',
       'image', 'industrial2of5', 'interleaved2of5', 'logmars',
       'micropdf417', 'msi', 'pdf417', 'planet', 'plessey', 'postal',
-      'qrcode', 'standard2of5', 'symbol', 'text', 'tlc39',
+      'qrcode', 'shape', 'standard2of5', 'symbol', 'text', 'tlc39',
       'upcEanExtension', 'upca', 'upce',
     ]);
   });

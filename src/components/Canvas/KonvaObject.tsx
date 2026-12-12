@@ -14,6 +14,7 @@ import { rightAnchorShift } from "./transformPosition";
 import { measureInkWidthPx } from "@zplab/core/lib/labelGeometry/measureTextDots";
 import { boxCornerRadii, outlineInset } from "@zplab/core/lib/shapeGeometry";
 import { paintShape, type ShapePaintCtx } from "@zplab/core/lib/shapeOutline";
+import { rotatedGroupTransform } from "./rotatedGroupTransform";
 import { RoundedBoxRing } from "./RoundedBoxRing";
 import { reverseShapeStyle } from "./reverseShapeStyle";
 import { useColorScheme, CANVAS_WARNING } from "../../hooks/useColorScheme";
@@ -32,7 +33,7 @@ import { GS_SYMBOL_PATHS, GS_VECTOR_CODES, type GsVectorCode } from "../../regis
 import { isPrintedBlank, blockBoundsDots, blockJustifyWordPositions, blockLineStartDots, blockLineStepDots, EMPTY_TEXT_PLACEHOLDER_GLYPHS, isBlankText, tbBoundsDots, tbLineStepDots, wrapBlockLines, zebraAlignOffsetDots, zebraHangingIndentOffsetDots, zebraJustifyGapDots, zebraLineWidthDots, type ZplRotation } from "@zplab/core/lib/zebraTextLayout";
 import { resolveTextMode } from "@zplab/core/registry/text";
 import { effectiveFontHeightDots } from "@zplab/core/lib/labelGeometry/deviceFonts";
-import { isAxisSwapped } from "@zplab/core/registry/rotation";
+import { isAxisSwapped, objectRotation } from "@zplab/core/registry/rotation";
 import { ctrlParityFor, type LeafObject } from "@zplab/core/registry";
 import type { TextProps } from "@zplab/core/registry/text";
 
@@ -974,6 +975,10 @@ function KonvaObjectInner({
     // white shape ships as ^FR.
     const ink = p.reverse ? "#ffffff" : p.color === "W" ? "#cccccc" : "#000000";
     const { globalCompositeOperation } = reverseShapeStyle(p.reverse, p.color, p.filled);
+    // The field turns as a whole, exactly like a rotated image: the outline is
+    // painted upright inside an inner Group whose transform places it for
+    // R/I/B (same mapping the ^GFA rasteriser bakes in).
+    const innerTr = rotatedGroupTransform(objectRotation(p), w, h);
     return (
       <Group
         id={obj.id}
@@ -984,25 +989,27 @@ function KonvaObjectInner({
         onDragMove={handleDragMove}
         onDragEnd={handleDragEnd}
       >
-        <Rect width={w} height={h} fill="transparent" />
-        <Shape
-          listening={false}
-          globalCompositeOperation={globalCompositeOperation}
-          sceneFunc={(ctx) => {
-            paintShape(
-              ctx as unknown as ShapePaintCtx,
-              p.kind,
-              w,
-              h,
-              thicknessPx,
-              p.filled,
-              ink,
-            );
-          }}
-        />
-        {isSelected && (
-          <SelectionOverlay width={w} height={h} strokeWidth={1.5} color={colors.selection} />
-        )}
+        <Group x={innerTr.x} y={innerTr.y} rotation={innerTr.rotation}>
+          <Rect width={w} height={h} fill="transparent" />
+          <Shape
+            listening={false}
+            globalCompositeOperation={globalCompositeOperation}
+            sceneFunc={(ctx) => {
+              paintShape(
+                ctx as unknown as ShapePaintCtx,
+                p.kind,
+                w,
+                h,
+                thicknessPx,
+                p.filled,
+                ink,
+              );
+            }}
+          />
+          {isSelected && (
+            <SelectionOverlay width={w} height={h} strokeWidth={1.5} color={colors.selection} />
+          )}
+        </Group>
       </Group>
     );
   }
