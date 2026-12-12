@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { useT } from "../../hooks/useT";
-import { useLabelStore, selectAppUpdateBusy, selectAppUpdateSettled } from "../../store/labelStore";
+import { useLabelStore, selectAppUpdateBusy } from "../../store/labelStore";
 import { isDesktopShell } from "../../lib/platform";
 import { formatTemplate } from "../../lib/formatTemplate";
 import { labelCls, sectionHeadingCls } from "../ui/formStyles";
@@ -50,7 +50,6 @@ export function AppSettingsTab() {
   const resetSettings = useLabelStore((s) => s.resetSettings);
   const appUpdate = useLabelStore((s) => s.appUpdate);
   const updateBusy = useLabelStore(selectAppUpdateBusy);
-  const updateSettled = useLabelStore(selectAppUpdateSettled);
   const checkForAppUpdate = useLabelStore((s) => s.checkForAppUpdate);
   const installAppUpdate = useLabelStore((s) => s.installAppUpdate);
   const relaunchApp = useLabelStore((s) => s.relaunchApp);
@@ -149,15 +148,18 @@ export function AppSettingsTab() {
               {t.app.updateRestart}
             </button>
           )}
-          {isDesktopShell && appUpdate.phase !== "available" && !updateSettled && (
-            <button
-              onClick={() => void checkForAppUpdate(true)}
-              disabled={updateBusy}
-              className="px-2 py-1 rounded text-[10px] font-mono border border-border bg-surface-2 hover:bg-border text-text transition-colors disabled:opacity-40"
-            >
-              {appUpdate.phase === "checking" ? loc.checkingUpdates : loc.checkUpdates}
-            </button>
-          )}
+          {isDesktopShell &&
+            appUpdate.phase !== "available" &&
+            appUpdate.phase !== "installed" &&
+            appUpdate.phase !== "unsupported" && (
+              <button
+                onClick={() => void checkForAppUpdate()}
+                disabled={updateBusy}
+                className="px-2 py-1 rounded text-[10px] font-mono border border-border bg-surface-2 hover:bg-border text-text transition-colors disabled:opacity-40"
+              >
+                {appUpdate.phase === "checking" ? loc.checkingUpdates : loc.checkUpdates}
+              </button>
+            )}
         </div>
         {appUpdate.phase === "upToDate" && (
           <span className="text-[10px] text-muted">{loc.upToDate}</span>

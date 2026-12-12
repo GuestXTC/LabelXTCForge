@@ -112,8 +112,9 @@ function QuickProps() {
   );
 }
 
-/** 右上角的版本号（原来打印按钮的位置）：平时只显示版本，点一下手动查更新；
- *  查到新版本就地变成「有新版本 vX」的高亮按钮，点它直接下载安装并重启。 */
+/** 右上角的版本号（原来打印按钮的位置）：平时只显示版本，绝不自动联网；
+ *  点一下才手动查更新，查到新版本就地变成「有新版本 vX」的高亮按钮，
+ *  点它直接下载安装并重启。 */
 function VersionBadge() {
   const c = useChrome();
   const appUpdate = useLabelStore((s) => s.appUpdate);
@@ -166,7 +167,7 @@ function VersionBadge() {
       onClick={() => {
         if (appUpdate.phase === "available") void installAppUpdate();
         else if (appUpdate.phase === "installed") void relaunchApp();
-        else void checkForAppUpdate(true);
+        else void checkForAppUpdate();
       }}
       className={`${base} disabled:cursor-progress`}
     >

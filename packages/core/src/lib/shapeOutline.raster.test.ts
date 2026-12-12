@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createCanvas } from '@napi-rs/canvas';
-import { applyShapeRotation, paintShape, type ShapePaintCtx } from './shapeOutline';
+import { applyShapeRotation, paintShape, traceShape, type ShapePaintCtx, type ShapePathCtx } from './shapeOutline';
 import { shapeEmitDims } from './shapeRaster';
 
 function inkRatio(kind: Parameters<typeof paintShape>[1], filled: boolean, w = 120, h = 80): number {
@@ -51,6 +51,27 @@ describe('shape raster', () => {
     const at = (x: number, y: number) => (ctx.getImageData(x, y, 1, 1).data[0] ?? 255) < 128;
     expect(at(70, 60)).toBe(false); // inside the bite
     expect(at(20, 60)).toBe(true); // left limb of the crescent
+  });
+
+  it('an outlined moon stays one crescent, not two stacked ellipses', () => {
+    // The old two-ring geometry stroked both ring outlines, which reads as two
+    // full ellipses (~2x a single ellipse perimeter). One crescent is less.
+    expect(inkRatio('moon', false)).toBeLessThan(inkRatio('ellipse', false) * 1.2);
+  });
+
+  it('traces the moon as a single closed contour', () => {
+    const calls: string[] = [];
+    const rec: ShapePathCtx = {
+      beginPath: () => calls.push('beginPath'),
+      closePath: () => calls.push('closePath'),
+      moveTo: () => calls.push('moveTo'),
+      lineTo: () => calls.push('lineTo'),
+      bezierCurveTo: () => calls.push('bezierCurveTo'),
+      arc: () => calls.push('arc'),
+    };
+    traceShape(rec, 'moon', 120, 120, 3);
+    expect(calls.filter((c) => c === 'moveTo')).toHaveLength(1);
+    expect(calls.filter((c) => c === 'closePath')).toHaveLength(1);
   });
 
   it('a quarter turn emits a swapped box and turns the artwork with it', () => {

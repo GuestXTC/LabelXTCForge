@@ -1,10 +1,11 @@
 /**
  * Vector outlines for the `shape` object type.
  *
- * Every shape is a set of closed rings in the object's own bounding box
- * (0..width, 0..height). Rings that punch holes (moon, ring segments) are
- * wound the opposite way, so a non-zero fill leaves the hole empty on both
- * the Konva canvas and the 1-bit raster that ships as ^GFA.
+ * Every shape is one closed contour in the object's own bounding box
+ * (0..width, 0..height). Shapes with a concave cut (moon, ring segments)
+ * describe that cut as part of the same contour instead of stacking a second
+ * ring on top: a stroked ring pair paints two full outlines, which is exactly
+ * the "two ellipses" the moon used to show on the canvas and on paper.
  *
  * The catalogue deliberately mirrors the shape families every office suite
  * offers (boxes, basic shapes, arrows, arcs, polygons, stars and flags)
@@ -128,6 +129,39 @@ function ellipseRing(
     c.bezierCurveTo(cx + rx, cy - oy, cx + ox, cy - ry, cx, cy - ry);
   }
   c.closePath();
+}
+
+/** Elliptical arc from `from` to `to` (radians, canvas convention: +y is
+ *  down, so a growing angle sweeps clockwise on screen). The current point is
+ *  assumed to sit on the start angle; the caller does the `moveTo`. */
+function ellipseArc(
+  c: ShapePathCtx,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  from: number,
+  to: number,
+  ccw = false,
+): void {
+  let sweep = to - from;
+  if (ccw) {
+    while (sweep > 0) sweep -= TAU;
+  } else {
+    while (sweep < 0) sweep += TAU;
+  }
+  const steps = Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 2)));
+  const step = sweep / steps;
+  for (let i = 0; i < steps; i++) {
+    const a = from + step * i;
+    const b = a + step;
+    const k = (4 / 3) * Math.tan(step / 4);
+    const x1 = cx + rx * (Math.cos(a) - k * Math.sin(a));
+    const y1 = cy + ry * (Math.sin(a) + k * Math.cos(a));
+    const x2 = cx + rx * (Math.cos(b) + k * Math.sin(b));
+    const y2 = cy + ry * (Math.sin(b) - k * Math.cos(b));
+    c.bezierCurveTo(x1, y1, x2, y2, cx + rx * Math.cos(b), cy + ry * Math.sin(b));
+  }
 }
 
 function roundRect(c: ShapePathCtx, w: number, h: number, r: number): void {
@@ -257,12 +291,26 @@ export function traceShape(
         [w * 0.34, h * 0.66], [0, h * 0.66], [0, h * 0.34], [w * 0.34, h * 0.34],
       ]);
       return;
-    case 'moon':
-      // Outer disc clockwise, inner disc counter-clockwise: non-zero fill
-      // leaves a crescent instead of a disc.
-      ellipseRing(c, w / 2, h / 2, w / 2, h / 2);
-      ellipseRing(c, w * 0.72, h / 2, w * 0.44, h * 0.54, true);
+    case 'moon': {
+      // One closed contour: the left part of the outer ellipse joined to the
+      // facing arc of an equally sized ellipse shifted right by 30%. Two
+      // stacked rings turned into two visible ellipses once stroked.
+      const cx = w / 2;
+      const cy = h / 2;
+      const rx = w / 2;
+      const ry = h / 2;
+      const dx = w * 0.3;
+      const cosT = Math.min(0.95, dx / (2 * rx));
+      const t = Math.acos(cosT);
+      const sinT = Math.sin(t);
+      c.moveTo(cx + rx * cosT, cy - ry * sinT);
+      // Outer ellipse: top joint -> down the left flank -> bottom joint.
+      ellipseArc(c, cx, cy, rx, ry, -t, t - TAU, true);
+      // Inner ellipse: bottom joint -> up its left flank -> top joint.
+      ellipseArc(c, cx + dx, cy, rx, ry, Math.PI - t, Math.PI + t);
+      c.closePath();
       return;
+    }
     case 'heart':
       c.moveTo(w / 2, h * 0.96);
       c.bezierCurveTo(w * 0.04, h * 0.62, 0, h * 0.3, w * 0.22, h * 0.13);

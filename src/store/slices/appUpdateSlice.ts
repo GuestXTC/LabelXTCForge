@@ -4,7 +4,6 @@ import { isDesktopShell } from '../../lib/platform';
 import { appUpdateSupported } from '../../lib/appUpdate';
 import { errorMessage } from '../../lib/errorMessage';
 import type { LabelState } from '../labelStore';
-import { selectAppUpdateBusy, selectAppUpdateSettled } from '../labelStore.selectors';
 
 /** installed: downloadAndInstall succeeded but relaunch failed or is pending.
  *  The update applies on the next start, so re-checking would be misleading.
@@ -24,9 +23,9 @@ export interface AppUpdateSlice {
    *  startup banner and the settings tab, so both surfaces agree and a
    *  second install cannot start while one is in flight. */
   appUpdate: AppUpdatePhase;
-  /** explicit false is the silent startup check: it ends at 'idle' unless it finds an
-   *  update. explicit true drives the settings button to upToDate or error. */
-  checkForAppUpdate: (explicit: boolean) => Promise<void>;
+  /** User-initiated only — nothing runs at startup. Every check reports its
+   *  outcome, because the click that started it expects an answer. */
+  checkForAppUpdate: () => Promise<void>;
   installAppUpdate: () => Promise<void>;
   dismissAppUpdate: () => void;
 }
@@ -39,9 +38,11 @@ export const createAppUpdateSlice: StateCreator<LabelState, [], [], AppUpdateSli
 ) => ({
   appUpdate: { phase: 'idle' },
 
-  checkForAppUpdate: async (explicit) => {
+  checkForAppUpdate: async () => {
     if (!isDesktopShell) return;
-    if (selectAppUpdateBusy(get()) || selectAppUpdateSettled(get())) return;
+    const phase = get().appUpdate.phase;
+    // A running check owns the result; an installed build waits for its restart.
+    if (phase === 'checking' || phase === 'installing' || phase === 'installed') return;
     set({ appUpdate: { phase: 'checking' } });
     try {
       if (!(await appUpdateSupported())) {
@@ -54,11 +55,10 @@ export const createAppUpdateSlice: StateCreator<LabelState, [], [], AppUpdateSli
       if (update) {
         set({ appUpdate: { phase: 'available', version: update.version, update } });
       } else {
-        set({ appUpdate: { phase: explicit ? 'upToDate' : 'idle' } });
+        set({ appUpdate: { phase: 'upToDate' } });
       }
     } catch (e) {
-      // The silent startup check must never disturb the editor.
-      set({ appUpdate: explicit ? { phase: 'error', message: errorMessage(e) } : { phase: 'idle' } });
+      set({ appUpdate: { phase: 'error', message: errorMessage(e) } });
     }
   },
 

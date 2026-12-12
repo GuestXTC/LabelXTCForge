@@ -19,7 +19,7 @@ describe("app updater gate", () => {
   it("checks for updates when the install updates itself", async () => {
     check.mockResolvedValue(null);
     const { get } = makeSlice(createAppUpdateSlice);
-    await get().checkForAppUpdate(true);
+    await get().checkForAppUpdate();
     expect(check).toHaveBeenCalledExactlyOnceWith({ timeout: expect.any(Number) });
     expect(get().appUpdate.phase).toBe("upToDate");
   });
@@ -27,36 +27,41 @@ describe("app updater gate", () => {
   it("never reaches the updater when the install updates through its package", async () => {
     supported.mockResolvedValue(false);
     const { get } = makeSlice(createAppUpdateSlice);
-    await get().checkForAppUpdate(false);
-    await get().checkForAppUpdate(true);
+    await get().checkForAppUpdate();
     expect(check).not.toHaveBeenCalled();
     expect(supported).toHaveBeenCalledOnce();
     expect(get().appUpdate.phase).toBe("unsupported");
   });
 });
 
-describe("the silent startup check", () => {
-  it.each([
-    ["finds none", () => check.mockResolvedValue(null)],
-    ["fails", () => check.mockRejectedValue(new Error("offline"))],
-  ])("returns to idle when it %s", async (_, outcome) => {
-    outcome();
+describe("a user-clicked check", () => {
+  it("reports a failure instead of swallowing it", async () => {
+    check.mockRejectedValue(new Error("offline"));
     const { get } = makeSlice(createAppUpdateSlice);
-    await get().checkForAppUpdate(false);
-    expect(get().appUpdate.phase).toBe("idle");
+    await get().checkForAppUpdate();
+    expect(get().appUpdate).toEqual({ phase: "error", message: "offline" });
   });
 
-  it("keeps a click from starting a second check that could overwrite its result", async () => {
+  it("keeps a second click from overwriting the running check's result", async () => {
     let settle!: (update: unknown) => void;
     check.mockReturnValue(new Promise((resolve) => (settle = resolve)));
     const { get } = makeSlice(createAppUpdateSlice);
-    const silent = get().checkForAppUpdate(false);
-    await get().checkForAppUpdate(true);
+    const first = get().checkForAppUpdate();
+    await get().checkForAppUpdate();
     expect(get().appUpdate.phase).toBe("checking");
     settle({ version: "9.9.9" });
-    await silent;
+    await first;
     expect(check).toHaveBeenCalledOnce();
     expect(get().appUpdate.phase).toBe("available");
+  });
+
+  it("can be run again after an up-to-date result", async () => {
+    check.mockResolvedValue(null);
+    const { get } = makeSlice(createAppUpdateSlice);
+    await get().checkForAppUpdate();
+    await get().checkForAppUpdate();
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(get().appUpdate.phase).toBe("upToDate");
   });
 });
 

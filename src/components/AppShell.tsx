@@ -128,16 +128,13 @@ export function AppShell() {
   const renderer = useLabelStore(selectEffectivePreviewProvider);
   const pageCount = useLabelStore((s) => s.pages.length);
   const appUpdate = useLabelStore((s) => s.appUpdate);
-  const checkForAppUpdate = useLabelStore((s) => s.checkForAppUpdate);
   const installAppUpdate = useLabelStore((s) => s.installAppUpdate);
   const relaunchApp = useLabelStore((s) => s.relaunchApp);
   const quitApp = useLabelStore((s) => s.quitApp);
   const dismissAppUpdate = useLabelStore((s) => s.dismissAppUpdate);
 
-  // Silent one-shot update check; only an actual update surfaces a banner.
-  useEffect(() => {
-    void checkForAppUpdate(false);
-  }, [checkForAppUpdate]);
+  // Updates are checked only when the user asks for one (version badge or the
+  // settings tab): the editor never talks to the update endpoint on its own.
 
   // Bridge the theme preference to <html data-theme> so the CSS variables in
   // index.css pick it up.
