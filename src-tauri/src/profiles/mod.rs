@@ -342,6 +342,57 @@ mod tests {
     assert!(wildcard_match("?????", "Zebra"));
   }
 
+  /// T4.7 bench sweep: pushes every queue installed on this machine through
+  /// the same resolution the command uses, prints one line per queue, and
+  /// asserts the families LW1 has attached. Ignored by default because it
+  /// asserts against specific hardware; run it with
+  /// `cargo test --lib t47 -- --ignored --nocapture`.
+  #[test]
+  #[ignore = "T4.7 real-device sweep; run on the bench machine with --ignored"]
+  fn t47_local_queues_resolve() {
+    let profiles = builtin();
+    let mut qr588 = 0;
+    let mut unrecognised = 0;
+    println!(
+      "\n{:<40} | {:<34} | {:<8} | reason",
+      "queue", "driver", "channel"
+    );
+    for printer in printers::get_printers() {
+      let info = DeviceInfo {
+        usb_vid: None,
+        usb_pid: None,
+        driver: Some(printer.driver_name.clone()),
+        queue: Some(printer.system_name.clone()),
+      };
+      let picked = resolve(&profiles, &info, None);
+      let channel = picked.map(suggested_channel).unwrap_or(Channel::Gdi);
+      let reason = picked
+        .map(|p| format!("profile:{}", p.id))
+        .unwrap_or_else(|| "no-profile".to_string());
+      println!(
+        "{:<40} | {:<34} | {:<8} | {}",
+        printer.system_name,
+        printer.driver_name,
+        format!("{:?}", channel).to_lowercase(),
+        reason
+      );
+      match picked {
+        Some(profile) => {
+          if profile.id == "qr588" {
+            qr588 += 1;
+            assert_eq!(suggested_channel(profile), Channel::Native);
+          }
+        }
+        None => unrecognised += 1,
+      }
+    }
+    assert!(qr588 > 0, "no QR-588 queue installed on this machine");
+    assert!(
+      unrecognised > 0,
+      "expected at least one queue outside the table (HP / virtual / Nantian)"
+    );
+  }
+
   #[test]
   fn the_channel_follows_pdl_then_raw_then_gdi() {
     let profiles = builtin();
