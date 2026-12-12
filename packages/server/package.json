@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
-    "@hono/zod-openapi": "^1.6.3",
+    "@hono/zod-openapi": "^1.6.4",
     "@zplab/core": "workspace:*",
     "@zplab/headless": "workspace:*",
     "hono": "^4.13.19",
@@ -19,6 +19,6 @@
   },
   "devDependencies": {
     "tsx": "^4.23.15",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   }
 }
