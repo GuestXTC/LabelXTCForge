@@ -2668,7 +2668,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [reqwest 0.12.38](https://github.com/seanmonstar/reqwest)
+- [reqwest 0.12.28](https://github.com/seanmonstar/reqwest)
 ````
 Copyright (c) 2016-2025 Sean McArthur
 
@@ -8517,3 +8517,4 @@ the following restrictions:
 
 3. This notice may not be removed or altered from any source distribution.
 ````
+
