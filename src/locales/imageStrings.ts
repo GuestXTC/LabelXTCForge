@@ -35,6 +35,41 @@ const S = {
     'zh-hans': '照片/渐变用误差扩散；线条、Logo 用阈值。',
     'zh-hant': '照片/漸變用誤差擴散；線條、Logo 用閾值。',
   },
+  crop: {
+    en: 'Crop',
+    'zh-hans': '裁剪',
+    'zh-hant': '裁剪',
+  },
+  cropX: {
+    en: 'Left %',
+    'zh-hans': '左 %',
+    'zh-hant': '左 %',
+  },
+  cropY: {
+    en: 'Top %',
+    'zh-hans': '上 %',
+    'zh-hant': '上 %',
+  },
+  cropW: {
+    en: 'Width %',
+    'zh-hans': '宽 %',
+    'zh-hant': '寬 %',
+  },
+  cropH: {
+    en: 'Height %',
+    'zh-hans': '高 %',
+    'zh-hant': '高 %',
+  },
+  cropReset: {
+    en: 'Reset crop',
+    'zh-hans': '还原裁剪',
+    'zh-hant': '還原裁剪',
+  },
+  cropHint: {
+    en: 'Keeps this part of the source; the emitted box follows the cropped aspect.',
+    'zh-hans': '只保留源图这一块；输出框按裁剪后的比例。',
+    'zh-hant': '只保留來源圖這一塊；輸出框按裁剪後的比例。',
+  },
 } satisfies Record<string, Tri>;
 
 export type ImageStrings = Record<keyof typeof S, string>;

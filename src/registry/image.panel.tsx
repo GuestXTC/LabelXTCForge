@@ -4,7 +4,7 @@ import { useT } from '../hooks/useT';
 import { buttonCls, inputCls, labelCls } from '../components/Properties/styles';
 import { disabledCls } from '../components/ui/formStyles';
 import { loadImageFile, getImage } from '@zplab/core/lib/imageCache';
-import { DITHER_MODES, imageToGFA, type DitherMode } from '@zplab/core/lib/imageToZpl';
+import { DITHER_MODES, imageToGFA, normalizeCrop, type DitherMode, type ImageCrop } from '@zplab/core/lib/imageToZpl';
 import { formatStoragePath, MAX_STORAGE_NAME_LEN, sanitizeStorageName, STORAGE_DEVICES, uploadedGraphicPath } from '@zplab/core/lib/storagePath';
 import { SectionCard, StaticSectionCard } from '../components/Properties/SectionCard';
 import { UnitNumberInput } from '../components/Properties/UnitNumberInput';
@@ -19,6 +19,7 @@ import { DeliverySelect } from '../components/Properties/DeliverySelect';
 import { useCachedImages } from '../hooks/useCachedImages';
 import { useLabelStore } from '../store/labelStore';
 import { imageStrings } from '../locales/imageStrings';
+import { CropFields } from '../components/Properties/CropFields';
 
 export const imagePanel: ObjectTypeUi<ImageProps> = {
   PropertiesPanel: ({ obj, onChange, locked }) => {
@@ -38,7 +39,7 @@ export const imagePanel: ObjectTypeUi<ImageProps> = {
       setUploadFailed(false);
       try {
         const entry = await loadImageFile(file);
-        const result = await imageToGFA(entry.dataUrl, p.widthDots, p.threshold, 'N', p.dither ?? 'none');
+        const result = await imageToGFA(entry.dataUrl, p.widthDots, p.threshold, 'N', p.dither ?? 'none', p.crop);
         onChange({ imageId: entry.id, _gfaCache: result.zpl, ...retiredSources(p.storedAs) });
       } catch {
         // Surface the failure inline (non-image MIME, oversized, decode error).
@@ -46,7 +47,7 @@ export const imagePanel: ObjectTypeUi<ImageProps> = {
       } finally {
         setUploading(false);
       }
-    }, [onChange, p.widthDots, p.threshold, p.dither, p.storedAs]);
+    }, [onChange, p.widthDots, p.threshold, p.dither, p.crop, p.storedAs]);
 
     const handleImageSelect = useCallback(async (imageId: string) => {
       // An empty pick sets up a recall-only reference, so it must keep storedAs rather than retire it like a real pick.
@@ -58,30 +59,38 @@ export const imagePanel: ObjectTypeUi<ImageProps> = {
       if (!img) return;
       // A width-0 image (dimensionless SVG) rejects; still select it, just with
       // no cache, so the emit stays blank instead of leaving stale bytes.
-      const result = await imageToGFA(img.dataUrl, p.widthDots, p.threshold, 'N', p.dither ?? 'none').catch(() => null);
+      const result = await imageToGFA(img.dataUrl, p.widthDots, p.threshold, 'N', p.dither ?? 'none', p.crop).catch(() => null);
       onChange({ imageId, _gfaCache: result?.zpl, ...retiredSources(p.storedAs) });
-    }, [onChange, p.widthDots, p.threshold, p.dither, p.storedAs]);
+    }, [onChange, p.widthDots, p.threshold, p.dither, p.crop, p.storedAs]);
 
     const handleWidthChange = useCallback(async (widthDots: number) => {
       const img = getImage(p.imageId);
       if (!img) { onChange({ widthDots }); return; }
-      const result = await imageToGFA(img.dataUrl, widthDots, p.threshold, 'N', p.dither ?? 'none').catch(() => null);
+      const result = await imageToGFA(img.dataUrl, widthDots, p.threshold, 'N', p.dither ?? 'none', p.crop).catch(() => null);
       onChange(result ? { widthDots, _gfaCache: result.zpl } : { widthDots });
-    }, [onChange, p.imageId, p.threshold, p.dither]);
+    }, [onChange, p.imageId, p.threshold, p.dither, p.crop]);
 
     const handleThresholdChange = useCallback(async (threshold: number) => {
       const img = getImage(p.imageId);
       if (!img) { onChange({ threshold }); return; }
-      const result = await imageToGFA(img.dataUrl, p.widthDots, threshold, 'N', p.dither ?? 'none').catch(() => null);
+      const result = await imageToGFA(img.dataUrl, p.widthDots, threshold, 'N', p.dither ?? 'none', p.crop).catch(() => null);
       onChange(result ? { threshold, _gfaCache: result.zpl } : { threshold });
-    }, [onChange, p.imageId, p.widthDots, p.dither]);
+    }, [onChange, p.imageId, p.widthDots, p.dither, p.crop]);
 
     const handleDitherChange = useCallback(async (dither: DitherMode) => {
       const img = getImage(p.imageId);
       if (!img) { onChange({ dither }); return; }
-      const result = await imageToGFA(img.dataUrl, p.widthDots, p.threshold, 'N', dither).catch(() => null);
+      const result = await imageToGFA(img.dataUrl, p.widthDots, p.threshold, 'N', dither, p.crop).catch(() => null);
       onChange(result ? { dither, _gfaCache: result.zpl } : { dither });
-    }, [onChange, p.imageId, p.widthDots, p.threshold]);
+    }, [onChange, p.imageId, p.widthDots, p.threshold, p.crop]);
+
+    const handleCropChange = useCallback(async (crop: ImageCrop | undefined) => {
+      const nextCrop = normalizeCrop(crop);
+      const img = getImage(p.imageId);
+      if (!img) { onChange({ crop: nextCrop }); return; }
+      const result = await imageToGFA(img.dataUrl, p.widthDots, p.threshold, 'N', p.dither ?? 'none', nextCrop).catch(() => null);
+      onChange(result ? { crop: nextCrop, _gfaCache: result.zpl } : { crop: nextCrop });
+    }, [onChange, p.imageId, p.widthDots, p.threshold, p.dither]);
 
     const storedAs = p.storedAs;
     const setupGraphics = useLabelStore((s) => s.printerProfile.setupGraphics);
@@ -239,6 +248,32 @@ export const imagePanel: ObjectTypeUi<ImageProps> = {
                 }]}
               />
               <p className="text-[10px] text-muted font-mono leading-snug">{is.ditherHint}</p>
+            </div>
+          )}
+
+          {/* Crop: a normalised source rectangle. Re-encoding keeps dither and
+              width; the emitted height follows the cropped aspect. */}
+          {cached && (
+            <div className="flex flex-col gap-1">
+              <FieldLabel cmd={p.storedAs ? "~DY" : "^GF"}>{is.crop}</FieldLabel>
+              <CropFields
+                key={JSON.stringify(p.crop ?? null)}
+                crop={p.crop}
+                labels={{ x: is.cropX, y: is.cropY, w: is.cropW, h: is.cropH }}
+                disabled={locked === true}
+                onCommit={(next) => void handleCropChange(next)}
+              />
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-[10px] text-muted font-mono leading-snug">{is.cropHint}</p>
+                <button
+                  type="button"
+                  disabled={locked === true || !p.crop}
+                  onClick={() => void handleCropChange(undefined)}
+                  className="shrink-0 font-mono text-[10px] text-muted hover:text-text disabled:opacity-30 transition-colors"
+                >
+                  {is.cropReset}
+                </button>
+              </div>
             </div>
           )}
 

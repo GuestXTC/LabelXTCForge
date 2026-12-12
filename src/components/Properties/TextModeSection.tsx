@@ -12,6 +12,9 @@ import { resolveTextMode, type TextMode, type TextProps } from "@zplab/core/regi
 import { resolveDeviceFontId } from "@zplab/core/lib/customFonts";
 import { blockLinesForHeightDots, blockStackHeightDots } from "@zplab/core/lib/zebraTextLayout";
 import { useLabelStore } from "../../store/labelStore";
+import { useState } from "react";
+import { fitFontToBlock } from "@zplab/core/registry/text";
+import { textFitStrings } from "../../locales/textFitStrings";
 
 type IconType = typeof MinusIcon;
 
@@ -36,6 +39,9 @@ export function TextModeSection({
   const label = useLabelStore((s) => s.label);
   const mode = resolveTextMode(p);
   const deviceFontId = resolveDeviceFontId(p.fontId, p.printerFontName, label);
+  const locale = useLabelStore((s) => s.locale);
+  const tf = textFitStrings(locale);
+  const [fitFailed, setFitFailed] = useState(false);
 
   const setMode = (next: TextMode) => {
     if (next === mode) return;
@@ -140,6 +146,25 @@ export function TextModeSection({
             />
           </div>
           <p className="text-[10px] text-muted">{t.registry.text.textBlockFirmwareHint}</p>
+        </div>
+      )}
+
+      {mode !== "normal" && (
+        <div className="flex flex-col gap-1">
+          <button
+            type="button"
+            className="self-start rounded border border-border px-2 py-1 font-mono text-[10px] text-muted transition-colors hover:border-border-2 hover:text-text"
+            onClick={() => {
+              const next = fitFontToBlock(p, deviceFontId);
+              setFitFailed(next === null);
+              if (next) onChange(next);
+            }}
+          >
+            {tf.fitToBlock}
+          </button>
+          <p className="font-mono text-[10px] leading-snug text-muted">
+            {fitFailed ? tf.fitImpossible : tf.fitHint}
+          </p>
         </div>
       )}
     </SectionCard>

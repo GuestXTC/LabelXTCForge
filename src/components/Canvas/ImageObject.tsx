@@ -93,7 +93,7 @@ export function ImageObject({
   // neighbour upscale (imageSmoothingEnabled=false, as BarcodeObject). Upright;
   // the inner Group turns it. The colored source is never shown on the label.
   const preview = htmlImg && cached
-    ? monoPreviewCanvas(htmlImg, p.widthDots, p.threshold)
+    ? monoPreviewCanvas(htmlImg, p.widthDots, p.threshold, p.dither ?? 'none', p.crop)
     // Byte-only graphic: headerByteSource is the emit-side precedence, so the
     // canvas cannot show bytes the print would not use.
     : gfaPreviewCanvas(p, headerByteSource(p), imageEmitRotation(p));

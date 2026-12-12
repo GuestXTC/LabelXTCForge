@@ -42,6 +42,37 @@ export type DitherMode = "none" | "floyd" | "ordered";
 
 export const DITHER_MODES = ["none", "floyd", "ordered"] as const;
 
+/** Source rectangle kept when rasterizing, normalised 0..1 of the natural
+ *  size. `w`/`h` must stay above a sliver so a drag can't collapse the image. */
+export interface ImageCrop {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export const FULL_CROP: ImageCrop = { x: 0, y: 0, w: 1, h: 1 };
+
+const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
+
+/** Finite number or the fallback (a NaN axis means "no value stored"). */
+const num = (v: number | undefined, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+
+/** Clamps a stored crop into the source; undefined stays undefined so a plain
+ *  image keeps the exact pre-crop encode path. */
+export function normalizeCrop(crop?: Partial<ImageCrop> | null): ImageCrop | undefined {
+  if (!crop) return undefined;
+  const w = Math.max(0.02, clamp01(num(crop.w, 1)));
+  const h = Math.max(0.02, clamp01(num(crop.h, 1)));
+  return {
+    x: Math.min(clamp01(num(crop.x, 0)), 1 - w),
+    y: Math.min(clamp01(num(crop.y, 0)), 1 - h),
+    w,
+    h,
+  };
+}
+
 const BAYER4 = [
   [0, 8, 2, 10],
   [12, 4, 14, 6],
@@ -189,12 +220,18 @@ export function rasterizeMono(
   threshold: number,
   rotation: ZplRotation = 'N',
   dither: DitherMode = 'none',
+  crop?: ImageCrop,
 ): MonoRaster | null {
   // widthDots<=0 (a degenerate ^GF import with bytesPerRow 0) would leave a 0
   // canvas dimension, and getImageData throws IndexSizeError on it; fail safe
   // to a placeholder instead of crashing the render. Headless: no canvas.
   if (typeof document === "undefined" || widthDots <= 0 || !img.naturalWidth) return null;
-  const uprightH = scaledHeightDots(widthDots, img.naturalWidth, img.naturalHeight);
+  const box = normalizeCrop(crop);
+  const srcX = Math.floor((box?.x ?? 0) * img.naturalWidth);
+  const srcY = Math.floor((box?.y ?? 0) * img.naturalHeight);
+  const srcW = Math.max(1, Math.round((box?.w ?? 1) * img.naturalWidth));
+  const srcH = Math.max(1, Math.round((box?.h ?? 1) * img.naturalHeight));
+  const uprightH = scaledHeightDots(widthDots, srcW, srcH);
   const swap = isAxisSwapped(rotation);
   const outW = swap ? uprightH : widthDots;
   const outH = swap ? widthDots : uprightH;
@@ -219,7 +256,7 @@ export function rasterizeMono(
     case 'I': ctx.translate(widthDots, uprightH); ctx.rotate(Math.PI); break;
     case 'B': ctx.translate(0, widthDots); ctx.rotate(-Math.PI / 2); break;
   }
-  ctx.drawImage(img, 0, 0, widthDots, uprightH);
+  ctx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, widthDots, uprightH);
   ctx.restore();
 
   const pixels = ctx.getImageData(0, 0, paddedWidth, outH).data;
@@ -239,8 +276,9 @@ export function monoPreviewCanvas(
   widthDots: number,
   threshold: number,
   dither: DitherMode = 'none',
+  crop?: ImageCrop,
 ): HTMLCanvasElement | null {
-  const raster = rasterizeMono(img, widthDots, threshold, 'N', dither);
+  const raster = rasterizeMono(img, widthDots, threshold, 'N', dither, crop);
   return raster ? rasterPreviewCanvas(raster) : null;
 }
 
@@ -274,6 +312,7 @@ export async function imageToGFA(
   threshold = 128,
   rotation: ZplRotation = 'N',
   dither: DitherMode = 'none',
+  crop?: ImageCrop,
 ): Promise<GfaResult> {
   return gfaFromImage(
     await loadImage(dataUrl, 'Failed to load image for GFA conversion'),
@@ -281,6 +320,7 @@ export async function imageToGFA(
     threshold,
     rotation,
     dither,
+    crop,
   );
 }
 
@@ -293,8 +333,9 @@ export function gfaFromImage(
   threshold = 128,
   rotation: ZplRotation = 'N',
   dither: DitherMode = 'none',
+  crop?: ImageCrop,
 ): GfaResult {
-  const raster = rasterizeMono(img, widthDots, threshold, rotation, dither);
+  const raster = rasterizeMono(img, widthDots, threshold, rotation, dither, crop);
   if (!raster) throw new Error("Could not rasterize image");
   return {
     zpl: gfaFromRaster(raster),

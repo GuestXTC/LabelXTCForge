@@ -3,7 +3,7 @@ import type { ObjectTypeCore } from '../types/ObjectType';
 import { SETUP_UPLOAD_MAX_CHARS, type SetupGraphic } from '../types/PrinterProfile';
 import { graphicBoxAnchor } from './zplHelpers';
 import { getImage } from '../lib/imageCache';
-import { DITHER_MODES, gfaFromRaster, rasterizeMono, scaledHeightDots, type DitherMode } from '../lib/imageToZpl';
+import { DITHER_MODES, gfaFromRaster, normalizeCrop, rasterizeMono, scaledHeightDots, type DitherMode, type ImageCrop } from '../lib/imageToZpl';
 import { formatStoragePath, parseStoragePath, uploadedGraphicPath, type StoragePath } from '../lib/storagePath';
 import { findSetupEntry } from '../lib/setupEntries';
 import { isAxisSwapped, objectRotation, type ZplRotation, ROTATION_SPEC } from './rotation';
@@ -23,9 +23,11 @@ export function imageEmitHeight(p: ImageProps): number {
   const cached = getImage(p.imageId);
   // scaledHeightDots is the shared aspect+clamp SSOT (so the anchor can't
   // diverge from the emitted GRF); width>0 guards a malformed 0-width decode,
-  // matching the render path.
+  // matching the render path. A crop narrows the source, so the emitted box is
+  // the cropped aspect's height, exactly like the raster the panel cached.
+  const box = normalizeCrop(p.crop);
   return cached && cached.width > 0
-    ? scaledHeightDots(p.widthDots, cached.width, cached.height)
+    ? scaledHeightDots(p.widthDots, cached.width * (box?.w ?? 1), cached.height * (box?.h ?? 1))
     : p.heightDots ?? p.widthDots;
 }
 
@@ -82,6 +84,9 @@ export interface ImageProps {
   /** Dot-shaping before packing. Absent reads as `none` (a plain threshold),
    *  so designs saved before dithering existed keep their exact output. */
   dither?: DitherMode;
+  /** Kept source rectangle (normalised 0..1). Absent = whole image; the
+   *  emitted box takes the cropped aspect so the canvas matches the raster. */
+  crop?: ImageCrop;
   /** Cached GFA ZPL string; regenerated when image/width/threshold/dither changes */
   _gfaCache?: string;
   /** Verbatim `^GF` for graphics we can't decode into an editable bitmap
@@ -117,6 +122,7 @@ function gfaSync(
   threshold: number,
   rotation: ZplRotation,
   dither: DitherMode,
+  crop?: ImageCrop,
 ): string {
   // Headless (Node/MCP): no Image decode; emits the anchor without bytes.
   if (typeof Image === "undefined") return '';
@@ -124,7 +130,7 @@ function gfaSync(
   // data-URL loads are synchronous on a freshly-created Image.
   img.src = dataUrl;
   if (!img.complete || !img.naturalWidth) return '';
-  const raster = rasterizeMono(img, widthDots, threshold, rotation, dither);
+  const raster = rasterizeMono(img, widthDots, threshold, rotation, dither, crop);
   return raster ? gfaFromRaster(raster) : '';
 }
 
@@ -289,7 +295,7 @@ const SHIP_SOURCE_CACHE = new WeakMap<ImageProps, { value: string | undefined }>
 export function inlineGfaFor(p: ImageProps, rotation: ZplRotation = 'N'): string | undefined {
   const img = getImage(p.imageId);
   if (!img) return undefined;
-  return gfaSync(img.dataUrl, p.widthDots, p.threshold, rotation, p.dither ?? 'none') || undefined;
+  return gfaSync(img.dataUrl, p.widthDots, p.threshold, rotation, p.dither ?? 'none', p.crop) || undefined;
 }
 
 /** The ^GF bytes to ship, cache or fresh encode; undefined means nothing prints. Both stream sites read this. */
@@ -415,6 +421,7 @@ export const IMAGE_PROP_SPECS: PropSpecs<ImageProps> = {
   heightDots: { type: 'number', scale: 'never' },
   threshold: { type: 'number', integer: true, min: 1, max: 255, scale: 'never' },
   dither: { type: 'string', values: DITHER_MODES },
+  crop: { type: 'object' },
   _gfaCache: { type: 'string' },
   rawGf: { type: 'string' },
   storedAs: { type: 'object' },
@@ -442,7 +449,7 @@ export const image: ObjectTypeCore<ImageProps> = {
   // invalidates the bytes, or emit/preflight would use the stale raster.
   normalizeChanges: (obj, changes) => {
     const next = changes.props as Partial<ImageProps> | undefined;
-    if (!next || !('widthDots' in next || 'threshold' in next || 'dither' in next) || '_gfaCache' in next) {
+    if (!next || !('widthDots' in next || 'threshold' in next || 'dither' in next || 'crop' in next) || '_gfaCache' in next) {
       return changes;
     }
     // Only when a source image can re-encode them: otherwise the cache is the

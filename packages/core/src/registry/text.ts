@@ -37,6 +37,46 @@ export function textZplCmd(p: Pick<TextProps, "textMode" | "blockWidth" | "seria
   return mode === "fb" ? "^FB" : mode === "tb" ? "^TB" : "^A";
 }
 
+/** Largest font that keeps every hard line inside `blockWidth`, shrinking both
+ *  axes proportionally when the field is condensed (`fontWidth` set). Returns
+ *  null without a block width, or when even the 4-dot minimum overflows — the
+ *  caller keeps the current size rather than printing an unreadable block.
+ *
+ *  A one-shot fit (the panel writes the result into the object), so canvas,
+ *  emit and preflight keep reading ordinary `fontHeight`/`fontWidth` props and
+ *  can never disagree about a computed size. */
+export function fitFontToBlock(
+  p: Pick<TextProps, "content" | "fontHeight" | "fontWidth" | "blockWidth">,
+  deviceFontId?: string,
+): { fontHeight: number; fontWidth: number } | null {
+  const blockWidth = p.blockWidth ?? 0;
+  if (blockWidth <= 0) return null;
+  const condensed = (p.fontWidth ?? 0) > 0;
+  const ratio = condensed ? (p.fontWidth ?? 0) / Math.max(1, p.fontHeight) : 1;
+  const widthAt = (height: number): number => (condensed ? Math.max(1, Math.round(height * ratio)) : 0);
+  const lines = (p.content ?? "").split("\n");
+  const fits = (height: number): boolean => {
+    const width = widthAt(height);
+    if (isBlockTooNarrow(blockWidth, height, width, deviceFontId)) return false;
+    return lines.every((line) => blockLineWidthDots(line, height, width, deviceFontId) <= blockWidth);
+  };
+  const current = Math.max(4, Math.round(p.fontHeight));
+  if (fits(current)) return { fontHeight: current, fontWidth: widthAt(current) };
+  let lo = 4;
+  let hi = current;
+  let best = 0;
+  while (lo <= hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (fits(mid)) {
+      best = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return best > 0 ? { fontHeight: best, fontWidth: widthAt(best) } : null;
+}
+
 export const FP_DIRECTIONS = ['H', 'V', 'R'] as const;
 
 export interface TextProps {
