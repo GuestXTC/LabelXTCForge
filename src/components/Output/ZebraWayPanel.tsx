@@ -59,7 +59,7 @@ function TransportBody({ view, fieldLabel, hints, action, footer }: { view: Tran
   return (
     <div className="flex flex-col gap-3 p-4">
       <div className="flex flex-col gap-1">
-        <label className="font-mono text-[10px] text-muted uppercase tracking-widest">{fieldLabel}</label>
+        <label className="text-[12px] text-muted">{fieldLabel}</label>
         <Select<string>
           value={view.selected}
           onChange={view.onSelect}

@@ -107,7 +107,7 @@ const TAB_COMPONENTS: Partial<Record<PrinterSettingsTab, FC>> = {
 };
 
 const MODAL_BOX_CLS =
-  "bg-surface border border-border rounded-lg shadow-2xl " +
+  "bg-surface border border-border rounded-xl shadow-2xl " +
   "w-[720px] max-w-[95vw] h-[600px] max-h-[85vh] flex flex-col overflow-hidden";
 
 const PREVIEW_HEIGHT = "h-40";
@@ -203,12 +203,12 @@ export function PrinterSettingsModal() {
       onClose={() => setTab(null)}
       boxClassName={MODAL_BOX_CLS}
     >
-      <header className="px-5 py-4 border-b border-border flex items-start justify-between gap-4">
+      <header className="px-6 py-4 border-b border-border flex items-start justify-between gap-4">
         <div className="flex flex-col gap-0.5">
-          <h2 id={titleId} className="text-sm font-medium text-text">
+          <h2 id={titleId} className="text-[15px] font-semibold text-text">
             {t.printerSettings.title}
           </h2>
-          <p id={subtitleId} className="text-[11px] text-muted">
+          <p id={subtitleId} className="text-[12px] text-muted">
             {activeTopTab === 'app' ? t.printerSettings.subtitleApp : t.printerSettings.subtitle}
           </p>
         </div>
@@ -216,7 +216,7 @@ export function PrinterSettingsModal() {
           type="button"
           onClick={() => setTab(null)}
           aria-label={t.printerSettings.close}
-          className="text-muted hover:text-text transition-colors p-1 -m-1"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-text"
         >
           <XMarkIcon className="w-4 h-4" />
         </button>
@@ -226,7 +226,7 @@ export function PrinterSettingsModal() {
         ref={topTabsRef}
         // Plain nav (not role=tablist) so the strip + rail share one
         // a11y paradigm.
-        className="px-5 pt-3 border-b border-border flex gap-1"
+        className="px-6 pt-3 border-b border-border flex gap-1"
         aria-label={t.printerSettings.title}
       >
         {TOP_TAB_ORDER.map((id) => {
@@ -243,7 +243,7 @@ export function PrinterSettingsModal() {
                 }
               }}
               className={
-                "px-3 py-2 -mb-px border-b-2 text-xs font-medium transition-colors " +
+                "px-3.5 py-2 -mb-px border-b-2 text-[13px] font-medium transition-colors " +
                 (active
                   ? "text-accent border-accent"
                   : "text-muted border-transparent hover:text-text")
@@ -260,7 +260,7 @@ export function PrinterSettingsModal() {
         <div className="flex-1 flex min-h-0">
           <div className="w-44 shrink-0 border-r border-border bg-surface-2/40 flex flex-col">
             {activeTopTab === 'perLabel' && <PrinterIllustration />}
-            <nav className="py-2 flex-1" aria-label={t.printerSettings[activeLabelKey]}>
+            <nav className="py-3 flex-1 flex flex-col gap-0.5 pr-2" aria-label={t.printerSettings[activeLabelKey]}>
               {activeTabs.map((id) => (
                 <TabRailRow
                   key={id}
@@ -284,7 +284,7 @@ export function PrinterSettingsModal() {
             )}
           </div>
 
-          <section className="flex-1 min-h-0 overflow-y-auto px-5 py-3">
+          <section className="flex-1 min-h-0 overflow-y-auto px-6 py-5">
             {ActiveTab && <ActiveTab />}
           </section>
         </div>
@@ -304,14 +304,14 @@ export function PrinterSettingsModal() {
         />
       )}
 
-      <footer className="px-5 py-3 border-t border-border flex items-center justify-between gap-4">
-        <span className="text-[11px] text-muted">
+      <footer className="px-6 py-3.5 border-t border-border bg-surface-2/50 flex items-center justify-between gap-4">
+        <span className="text-[12px] text-muted">
           {activeTopTab === 'setupScript' ? t.printerSettings.setupScriptPending : t.printerSettings.instantApply}
         </span>
         <button
           type="button"
           onClick={() => setTab(null)}
-          className="px-4 py-1.5 rounded text-xs bg-surface-2 text-text border border-border hover:bg-surface transition-colors"
+          className="h-8 px-4 rounded-lg text-[13px] font-medium bg-surface text-accent border border-border shadow-sm hover:bg-accent-dim hover:border-accent/40 transition-colors"
         >
           {t.printerSettings.close}
         </button>
@@ -462,10 +462,10 @@ function TabRailRow({
 }) {
   const wip = !(id in TAB_COMPONENTS);
   const cls = active
-    ? "text-accent border-accent -ml-px bg-accent/5"
+    ? "text-accent border-accent bg-accent-dim font-medium"
     : wip
       ? "text-muted/40 border-transparent cursor-not-allowed"
-      : "text-muted border-transparent hover:text-text hover:bg-surface-2";
+      : "text-muted border-transparent hover:text-text hover:bg-surface";
   return (
     <button
       type="button"
@@ -473,8 +473,8 @@ function TabRailRow({
       disabled={wip}
       aria-current={active ? "page" : undefined}
       className={
-        "w-full text-left flex items-center justify-between gap-2 px-3 py-1.5 " +
-        "font-mono text-[10px] uppercase tracking-wider " +
+        "w-full text-left flex items-center justify-between gap-2 px-3 py-2 " +
+        "text-[13px] " +
         "border-l-2 transition-colors " +
         cls
       }

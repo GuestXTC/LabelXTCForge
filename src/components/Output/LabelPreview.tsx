@@ -76,10 +76,10 @@ export function LabelPreview({ capturePreview }: Props) {
     });
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-surface-2/40">
-      <div className="shrink-0 border-b border-border px-4 py-3">
-        <div className="mb-2 text-[13px] font-medium text-text">标签信息</div>
-        <dl className="grid grid-cols-[56px_1fr] gap-y-1 text-[12px]">
+    <div className="flex min-h-0 flex-1 flex-col bg-bg">
+      <div className="shrink-0 border-b border-border px-5 py-4">
+        <div className="mb-2.5 text-[13px] font-semibold text-text">标签信息</div>
+        <dl className="grid grid-cols-[56px_1fr] gap-y-1.5 rounded-lg bg-surface-2/70 px-3 py-2.5 text-[12px]">
           <dt className="text-muted">名称</dt>
           <dd className="truncate text-text" title={activeName}>{activeName}</dd>
           <dt className="text-muted">尺寸</dt>
@@ -89,7 +89,7 @@ export function LabelPreview({ capturePreview }: Props) {
         </dl>
       </div>
 
-      <div className="flex shrink-0 items-center justify-between px-4 py-2">
+      <div className="flex shrink-0 items-center justify-between bg-surface px-5 py-2.5">
         <span className="flex items-baseline gap-2 text-[13px] font-medium text-text">
           标签预览
           <span className="font-mono text-[11px] font-normal text-muted">{Math.round(effective * 100)}%</span>
@@ -99,7 +99,7 @@ export function LabelPreview({ capturePreview }: Props) {
             type="button"
             aria-label="缩小预览"
             onClick={() => step(-1)}
-            className="rounded p-1 hover:bg-surface hover:text-text"
+            className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-surface-2 hover:text-text"
           >
             <MagnifyingGlassMinusIcon className="h-4 w-4" />
           </button>
@@ -107,7 +107,7 @@ export function LabelPreview({ capturePreview }: Props) {
             type="button"
             aria-label="放大预览"
             onClick={() => step(1)}
-            className="rounded p-1 hover:bg-surface hover:text-text"
+            className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-surface-2 hover:text-text"
           >
             <MagnifyingGlassPlusIcon className="h-4 w-4" />
           </button>
@@ -115,7 +115,7 @@ export function LabelPreview({ capturePreview }: Props) {
             type="button"
             aria-label="适应窗口"
             onClick={() => setZoom(null)}
-            className="rounded p-1 hover:bg-surface hover:text-text"
+            className="flex h-7 w-7 items-center justify-center rounded-md hover:bg-surface-2 hover:text-text"
           >
             <ArrowsPointingOutIcon className="h-4 w-4" />
           </button>
@@ -132,7 +132,7 @@ export function LabelPreview({ capturePreview }: Props) {
             alt="标签预览"
             // 只给宽度、高度按图片比例走，避免固定宽高把标签拉变形。
             style={{ width: `${width}px`, maxWidth: "100%", maxHeight: "100%" }}
-            className="h-auto max-h-full rounded-sm border border-border bg-white object-contain shadow-[0_1px_6px_rgba(0,0,0,0.12)]"
+            className="h-auto max-h-full rounded-md border border-border bg-white object-contain shadow-[0_2px_14px_rgba(16,17,20,0.12)]"
           />
         ) : (
           <div className="flex h-40 w-full items-center justify-center rounded-sm border border-dashed border-border text-[12px] text-muted">
@@ -141,10 +141,10 @@ export function LabelPreview({ capturePreview }: Props) {
         )}
       </div>
 
-      <div className="flex shrink-0 items-center justify-center gap-3 border-t border-border px-4 py-2 text-muted">
+      <div className="flex shrink-0 items-center justify-center gap-3 border-t border-border bg-surface px-4 py-2.5 text-muted">
         <ChevronLeftIcon className="h-4 w-4 opacity-40" />
-        <span className="rounded border border-border bg-surface px-2 py-0.5 font-mono text-[11px] text-text">1</span>
-        <span className="text-[11px]">共 {pages.length} 页</span>
+        <span className="min-w-[26px] rounded-md bg-surface-2 px-2 py-0.5 text-center text-[12px] font-medium text-text">1</span>
+        <span className="text-[12px]">共 {pages.length} 页</span>
         <ChevronRightIcon className="h-4 w-4 opacity-40" />
       </div>
     </div>

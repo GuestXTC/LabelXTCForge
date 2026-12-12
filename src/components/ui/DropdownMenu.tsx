@@ -42,9 +42,9 @@ export function DropdownItem({ onClick, disabled, shortcut, icon: Icon, children
         type="button"
         onClick={onClick}
         disabled={disabled}
-        className="w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs font-mono text-text data-[focus]:bg-surface-2 disabled:opacity-30 disabled:cursor-not-allowed rounded transition-colors"
+        className="group w-full flex items-center gap-2.5 px-2.5 py-[7px] text-left text-[13px] text-text data-[focus]:bg-accent-dim data-[focus]:text-accent disabled:opacity-30 disabled:cursor-not-allowed rounded-md transition-colors"
       >
-        {Icon && <Icon className="w-3.5 h-3.5 text-muted shrink-0" />}
+        {Icon && <Icon className="w-[18px] h-[18px] text-muted group-data-[focus]:text-accent shrink-0" />}
         <span className="flex-1">{children}</span>
         {shortcut && <span className="text-muted text-[10px]">{shortcut}</span>}
       </button>

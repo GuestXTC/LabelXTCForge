@@ -180,23 +180,23 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrin
         onClose={onClose}
         labelledBy="output-title"
         // A floor on the height keeps the tabs still when a body of another height takes over.
-        boxClassName="bg-surface border border-border rounded shadow-lg flex flex-col w-[1000px] max-w-[96vw] min-h-[30rem] max-h-[88vh]"
+        boxClassName="bg-surface border border-border rounded-xl shadow-2xl flex flex-col w-[1000px] max-w-[96vw] min-h-[30rem] max-h-[88vh] overflow-hidden"
       >
-        <div className="flex items-center justify-between px-3 py-1.5 border-b border-border shrink-0">
-          <span id="output-title" className={sectionHeadingCls}>
+        <div className="flex items-center justify-between gap-4 px-5 py-3.5 border-b border-border shrink-0">
+          <span id="output-title" className="text-[15px] font-semibold text-text">
             {source === "setupScript" ? loc.heading : loc.outputHeading}
           </span>
           <button
             onClick={onClose}
             aria-label={t.app.close}
-            className="p-1 rounded text-muted hover:text-text hover:bg-surface-2 transition-colors"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-text"
           >
-            <XMarkIcon className="w-3.5 h-3.5" />
+            <XMarkIcon className="w-4 h-4" />
           </button>
         </div>
 
         {choosable && (
-          <div className="px-3 py-2.5 border-b border-border shrink-0">
+          <div className="px-5 py-3 border-b border-border shrink-0 bg-surface-2/50">
             <SegmentedStrip
               label={loc.outputHeading}
               segments={kinds.map((key) => kindText[key])}
@@ -220,7 +220,7 @@ export function OutputDialog({ zpl, source, facts, onClose, onPrintImage, onPrin
                   {ways.way !== "system" && <ImpactNotices zpl={sample} />}
                 </>
               )}
-              <div className="flex flex-col gap-1 px-3 py-2.5 border-b border-border">
+              <div className="flex flex-col gap-1.5 px-5 py-3 border-b border-border">
                 <span className={sectionHeadingCls}>{loc.wayHeading}</span>
                 <div>
                   <SegmentedStrip label={loc.wayHeading} segments={waySegments} current={ways.way} onPick={ways.choose} />
