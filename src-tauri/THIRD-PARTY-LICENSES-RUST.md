@@ -8,7 +8,7 @@ drifts from the locked dependencies.
 
 ## Overview
 
-- MIT License (442)
+- MIT License (441)
 - Unicode License v3 (19)
 - Apache License 2.0 (7)
 - BSD 3-Clause "New" or "Revised" License (5)
@@ -5087,7 +5087,7 @@ SOFTWARE.
 Used by:
 
 - [cfb 0.14.0](https://github.com/mdsteele/rust-cfb)
-- [cfb 0.16.0](https://github.com/mdsteele/rust-cfb)
+- [cfb 0.17.0](https://github.com/mdsteele/rust-cfb)
 ````
 MIT License
 
@@ -5867,7 +5867,6 @@ Used by:
 - [windows-registry 0.6.1](https://github.com/microsoft/windows-rs)
 - [windows-result 0.4.1](https://github.com/microsoft/windows-rs)
 - [windows-strings 0.5.1](https://github.com/microsoft/windows-rs)
-- [windows-sys 0.52.0](https://github.com/microsoft/windows-rs)
 - [windows-sys 0.59.0](https://github.com/microsoft/windows-rs)
 - [windows-sys 0.60.2](https://github.com/microsoft/windows-rs)
 - [windows-sys 0.61.2](https://github.com/microsoft/windows-rs)
@@ -6733,7 +6732,7 @@ SOFTWARE.
 
 Used by:
 
-- [calamine 0.39.0](https://github.com/tafia/calamine)
+- [calamine 0.40.0](https://github.com/tafia/calamine)
 - [quick-xml 0.42.0](https://github.com/tafia/quick-xml)
 ````
 The MIT License (MIT)
